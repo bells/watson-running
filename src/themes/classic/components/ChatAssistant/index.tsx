@@ -544,7 +544,7 @@ export default function ChatAssistant({
                       {chat.historyError}
                     </p>
                   )}
-                  {(publicApi || (chat.guest && chat.hasCompletedTurn)) && (
+                  {(publicApi || chat.guest) && (
                     <div className={styles.composerTools}>
                       {publicApi && (
                         <button
@@ -562,30 +562,59 @@ export default function ChatAssistant({
                           {weatherSummary}
                         </button>
                       )}
-                      {chat.guest &&
-                        chat.hasCompletedTurn &&
-                        (chat.sessionId ? (
+                      {chat.guest && (
+                        <>
+                          <label className={styles.saveMode}>
+                            <input
+                              type="checkbox"
+                              checked={chat.temporary}
+                              disabled={
+                                chat.pending ||
+                                chat.historyBusy ||
+                                chat.hasCompletedTurn
+                              }
+                              onChange={(event) =>
+                                chat.setTemporary(event.target.checked)
+                              }
+                              aria-describedby="runagent-save-notice"
+                            />
+                            临时对话（不保存）
+                          </label>
                           <p className={styles.composerNote} role="status">
-                            已保存在此浏览器
+                            {chat.temporary
+                              ? '临时对话，仅保留在本页。'
+                              : chat.saving
+                                ? '正在保存至此浏览器…'
+                                : chat.guestSaved
+                                  ? '已自动保存在此浏览器'
+                                  : chat.hasCompletedTurn
+                                    ? '尚未保存在此浏览器'
+                                    : '自动保存在此浏览器'}
                           </p>
-                        ) : (
-                          <button
-                            type="button"
-                            aria-describedby="runagent-save-notice"
-                            disabled={chat.pending || chat.historyBusy}
-                            onClick={() => void chat.saveGuest()}
-                          >
-                            保存在此浏览器
-                          </button>
-                        ))}
+                          {!chat.temporary &&
+                            chat.hasCompletedTurn &&
+                            !chat.guestSaved &&
+                            !chat.saving && (
+                              <button
+                                type="button"
+                                disabled={chat.pending || chat.historyBusy}
+                                onClick={() => void chat.saveGuest()}
+                              >
+                                {chat.saveAsNew ? '另存为新对话' : '重试保存'}
+                              </button>
+                            )}
+                        </>
+                      )}
                     </div>
                   )}
-                  {chat.guest && chat.hasCompletedTurn && !chat.sessionId && (
+                  {chat.guest && (
                     <p
                       className={styles.composerNote}
                       id="runagent-save-notice"
                     >
-                      共用此浏览器的人也能打开这段对话。
+                      {chat.temporary
+                        ? '刷新后不会保留。开始新对话后可重新选择保存方式。'
+                        : '仅保存在此浏览器，共用此浏览器的人也能打开。刷新后从新对话开始。'}
                     </p>
                   )}
                   {publicApi && (

@@ -489,3 +489,19 @@
     padding-inline: 1rem;
   }
 }
+
+.saveMode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  color: var(--running-muted);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.saveMode input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--running-accent);
+}

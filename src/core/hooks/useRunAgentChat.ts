@@ -16,6 +16,7 @@ type DraftTurn = Pick<ChatTurn, 'id' | 'question'>;
 interface Session {
   id?: string;
   turns: ChatTurn[];
+  savedTurns: number;
 }
 
 export function useRunAgentChat(
@@ -24,10 +25,16 @@ export function useRunAgentChat(
   historyEnabled = false
 ) {
   const [previousToken, setPreviousToken] = useState(accessToken);
-  const [session, setSession] = useState<Session>({ turns: [] });
+  const [session, setSession] = useState<Session>({ turns: [], savedTurns: 0 });
   const [unsent, setUnsent] = useState<DraftTurn | null>(null);
   const [draft, setDraft] = useState('');
-  const [operation, setOperation] = useState<'send' | 'history' | null>(null);
+  const [operation, setOperation] = useState<
+    'send' | 'history' | 'save' | null
+  >(null);
+  const [temporaryMode, setTemporaryMode] = useState(false);
+  const [saveFailure, setSaveFailure] = useState<'storage' | 'conflict' | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyRevision, setHistoryRevision] = useState(0);
@@ -38,7 +45,9 @@ export function useRunAgentChat(
 
   if (previousToken !== accessToken) {
     setPreviousToken(accessToken);
-    setSession({ turns: [] });
+    setSession({ turns: [], savedTurns: 0 });
+    setTemporaryMode(false);
+    setSaveFailure(null);
     setUnsent(null);
     setDraft('');
     setOperation(null);
@@ -59,17 +68,29 @@ export function useRunAgentChat(
   const ownerToken = historyEnabled && accessToken ? accessToken : undefined;
   const guest = historyEnabled && publicApi && accessToken === undefined;
 
-  function cancel() {
+  function abortOperation() {
     const controller = activeRef.current;
     activeRef.current = null;
     controller?.abort();
     setOperation(null);
   }
 
+  function cancel() {
+    // Closing the panel must not interrupt persistence of an already shown answer.
+    if (operation !== 'save') abortOperation();
+  }
+
+  function setTemporary(value: boolean) {
+    if (!guest || session.turns.length || activeRef.current) return;
+    setTemporaryMode(value);
+  }
+
   function clear() {
-    cancel();
+    abortOperation();
     retryRef.current = null;
-    setSession({ turns: [] });
+    setSession({ turns: [], savedTurns: 0 });
+    setTemporaryMode(false);
+    setSaveFailure(null);
     setUnsent(null);
     setDraft('');
     setError(null);
@@ -77,11 +98,11 @@ export function useRunAgentChat(
     setHistoryRevision((value) => value + 1);
   }
 
-  function start(kind: 'send' | 'history') {
+  function start(kind: 'send' | 'history' | 'save') {
     const controller = new AbortController();
     activeRef.current = controller;
     setOperation(kind);
-    setHistoryError(null);
+    if (kind !== 'send' || !saveFailure) setHistoryError(null);
     return controller;
   }
 
@@ -101,7 +122,9 @@ export function useRunAgentChat(
       if (activeRef.current !== controller) return;
       if (!turns) throw new ChatError('conversationMissing');
       retryRef.current = null;
-      setSession({ id, turns });
+      setSession({ id, turns, savedTurns: turns.length });
+      setTemporaryMode(false);
+      setSaveFailure(null);
       setUnsent(null);
       setDraft('');
       setError(null);
@@ -115,18 +138,48 @@ export function useRunAgentChat(
     }
   }
 
-  async function saveGuest() {
-    if (!guest || session.id || !session.turns.length || activeRef.current)
-      return;
-    const controller = start('history');
+  async function persistGuest(next: Session, controller: AbortController) {
     try {
-      const id = await guestConversations.save(session.turns);
-      if (activeRef.current !== controller) return;
-      setSession({ ...session, id });
+      let id = next.id;
+      if (id) {
+        const appended = await guestConversations.append(
+          id,
+          next.turns.slice(next.savedTurns),
+          next.turns[next.savedTurns - 1]?.id
+        );
+        if (activeRef.current !== controller) return;
+        if (!appended) {
+          setSession({ ...next, id: undefined, savedTurns: 0 });
+          setSaveFailure('conflict');
+          setHistoryError('原记录已清除或更新，本次回答暂留在当前对话。');
+          return;
+        }
+      } else {
+        id = await guestConversations.save(next.turns);
+        if (activeRef.current !== controller) return;
+      }
+      setSession({ ...next, id, savedTurns: next.turns.length });
+      setSaveFailure(null);
       setHistoryRevision((value) => value + 1);
     } catch {
-      if (activeRef.current === controller)
-        setHistoryError('无法保存在此浏览器，当前对话仍可继续。');
+      if (activeRef.current !== controller) return;
+      setSaveFailure('storage');
+      setHistoryError('无法保存在此浏览器，当前对话仍可继续。');
+    }
+  }
+
+  async function saveGuest() {
+    if (
+      !guest ||
+      temporaryMode ||
+      !session.turns.length ||
+      session.savedTurns === session.turns.length ||
+      activeRef.current
+    )
+      return;
+    const controller = start('save');
+    try {
+      await persistGuest(session, controller);
     } finally {
       finish(controller);
     }
@@ -206,30 +259,21 @@ export function useRunAgentChat(
       }
       if (activeRef.current !== controller) return;
 
-      let savedId = ownerToken ? id : session.id;
-      if (guest && savedId) {
-        try {
-          const saved = await guestConversations.append(
-            savedId,
-            turn,
-            session.turns.at(-1)?.id
-          );
-          if (activeRef.current !== controller) return;
-          if (!saved) {
-            savedId = undefined;
-            setHistoryError('原记录已清除或更新，本次回答暂留在当前对话。');
-          }
-        } catch {
-          if (activeRef.current !== controller) return;
-          savedId = undefined;
-          setHistoryError('本次回答无法写入浏览器历史，仍可在当前对话查看。');
-        }
-      }
+      const next: Session = {
+        id: ownerToken ? id : session.id,
+        turns: [...session.turns, turn],
+        savedTurns: session.savedTurns,
+      };
       retryRef.current = null;
-      setSession({ id: savedId, turns: [...session.turns, turn] });
+      setSession(next);
       setUnsent(null);
       setDraft('');
-      if (savedId) setHistoryRevision((value) => value + 1);
+      if (guest && !temporaryMode && !saveFailure) {
+        setOperation('save');
+        await persistGuest(next, controller);
+      } else if (ownerToken) {
+        setHistoryRevision((value) => value + 1);
+      }
     } catch (failure: unknown) {
       if (activeRef.current !== controller) return;
       if (failure instanceof ChatError && failure.kind === 'cancelled') return;
@@ -276,7 +320,15 @@ export function useRunAgentChat(
     cancel,
     clear,
     pending: operation === 'send',
-    historyBusy: operation === 'history',
+    historyBusy: operation === 'history' || operation === 'save',
+    saving: operation === 'save',
+    temporary: temporaryMode,
+    setTemporary,
+    saveAsNew: saveFailure === 'conflict',
+    guestSaved:
+      Boolean(session.id) &&
+      session.turns.length > 0 &&
+      session.savedTurns === session.turns.length,
     sessionId: session.id,
     historyRevision,
     historyError,

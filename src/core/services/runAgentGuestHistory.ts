@@ -83,7 +83,7 @@ export const guestConversations = {
       for (const entry of active.slice(LIMIT - 1)) store.delete(entry.id);
       return id;
     }),
-  append: (id: string, turn: ChatTurn, previousTurnId: string | undefined) =>
+  append: (id: string, turns: ChatTurn[], previousTurnId: string | undefined) =>
     withHistory((store, active) => {
       const existing = active.find((entry) => entry.id === id);
       if (!existing || existing.turns.at(-1)?.id !== previousTurnId)
@@ -91,7 +91,7 @@ export const guestConversations = {
       store.put({
         ...existing,
         updatedAt: Date.now(),
-        turns: [...existing.turns, turn],
+        turns: [...existing.turns, ...turns],
       });
       return true;
     }),
