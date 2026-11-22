@@ -1,5 +1,11 @@
-import ConversationHistory from './ConversationHistory';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useRunAgentChat } from '@core/hooks/useRunAgentChat';
 import {
   CHAT_MAX_LENGTH,
@@ -16,6 +22,10 @@ import {
 } from '../RunningAdvice';
 import { useSuggestedCity } from '../RunningAdvice/useSuggestedCity';
 import { useDeviceCity } from '../RunningAdvice/useDeviceCity';
+import ConversationHistory from './ConversationHistory';
+import { useConversationScroll } from './useConversationScroll';
+
+type AssistantTool = 'history' | 'owner' | 'weather';
 
 const examples = ['一周跑几次比较合适？', '跑前热身应该怎么做？'];
 const knowledgeExample = '丹尼尔斯的 T 配速训练有什么用？';
@@ -59,11 +69,25 @@ export default function ChatAssistant({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
   const composingRef = useRef(false);
-  const followBottomRef = useRef(true);
   const [open, setOpen] = useState(false);
-  const [readingEarlier, setReadingEarlier] = useState(false);
+  const [maximized, setMaximized] = useState(false);
+  const [tool, setTool] = useState<AssistantTool | null>(null);
+  const {
+    listRef,
+    transcriptRef,
+    hasMessagesBelow,
+    onScroll,
+    followLatest,
+    preserveReadingPosition,
+  } = useConversationScroll(
+    open && !showTraining,
+    chat.messages,
+    chat.pending,
+    maximized
+  );
+  const hasHistory = !showTraining && (chat.guest || (chat.owner && canSend));
+  const hasOwnerAccess = publicApi || privateChat;
   const suggestedCity = useSuggestedCity(publicApi && open);
   const deviceCity = useDeviceCity((city) =>
     setEditedLocation((current) => ({ ...current, city, manualCity: false }))
@@ -84,18 +108,22 @@ export default function ChatAssistant({
     };
   }, [open]);
 
-  function scrollToLatest() {
-    if (listRef.current)
-      listRef.current.scrollTop = listRef.current.scrollHeight;
-    followBottomRef.current = true;
-    setReadingEarlier(false);
+  useLayoutEffect(() => {
+    if (open && tool === 'owner') accessTokenRef.current?.focus();
+  }, [open, tool]);
+
+  function toggleTool(next: AssistantTool) {
+    setTool((current) => (current === next ? null : next));
   }
 
-  useEffect(() => {
-    if (open && followBottomRef.current && listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight;
-    }
-  }, [chat.messages, chat.pending, open]);
+  function dismissTool(current: AssistantTool) {
+    setTool(null);
+    dialogRef.current
+      ?.querySelector<HTMLButtonElement>(
+        `[aria-controls="runagent-tool-${current}"]`
+      )
+      ?.focus();
+  }
 
   function close() {
     deviceCity.cancel();
@@ -103,6 +131,8 @@ export default function ChatAssistant({
     composingRef.current = false;
     dialogRef.current?.close();
     setOpen(false);
+    setTool(null);
+    setMaximized(false);
     launcherRef.current?.focus();
   }
 
@@ -119,12 +149,15 @@ export default function ChatAssistant({
   }
 
   function send() {
-    if (canSend && !chat.historyBusy)
-      void chat.send(
-        publicApi
-          ? runningAdviceContext(location.city, location.runningAt)
-          : undefined
-      );
+    if (!canSend || chat.historyBusy || chat.pending || !chat.draft.trim())
+      return;
+    setTool(null);
+    followLatest();
+    void chat.send(
+      publicApi
+        ? runningAdviceContext(location.city, location.runningAt)
+        : undefined
+    );
   }
 
   function tryExample(question: string) {
@@ -142,7 +175,11 @@ export default function ChatAssistant({
       setEditedLocation({ city: exampleCity, manualCity: true, runningAt: '' });
     }
     chat.setDraft(question);
-    if (canSend && !chat.historyBusy) void chat.send(context, question);
+    if (canSend && !chat.historyBusy) {
+      setTool(null);
+      followLatest();
+      void chat.send(context, question);
+    }
   }
 
   const tokenField =
@@ -178,14 +215,9 @@ export default function ChatAssistant({
       </div>
     ) : null;
 
-  const credentials = publicApi ? (
-    <details className={styles.owner}>
-      <summary>站主访问</summary>
-      {tokenField}
-    </details>
-  ) : (
-    tokenField
-  );
+  const weatherSummary = location.city.trim()
+    ? `${location.city.trim()} · ${location.runningAt ? location.runningAt.replace('T', ' ') : '现在'}`
+    : '天气设置';
 
   return (
     <>
@@ -199,6 +231,7 @@ export default function ChatAssistant({
         onClick={() => {
           dialogRef.current?.showModal();
           setOpen(true);
+          if (!canSend && hasOwnerAccess) setTool('owner');
           if (publicApi && !editedLocation.manualCity)
             deviceCity.locateIfGranted();
           const initialFocus = !canSend
@@ -215,9 +248,17 @@ export default function ChatAssistant({
         ref={dialogRef}
         id="runagent-chat"
         lang="zh-CN"
-        className={styles.dialog}
+        className={`${styles.dialog}${maximized ? ` ${styles.maximized}` : ''}`}
         aria-labelledby="runagent-title"
         aria-describedby="runagent-notice"
+        onPointerDownCapture={(event) => {
+          if (!tool || !(event.target instanceof Element)) return;
+          const panelId = `runagent-tool-${tool}`;
+          if (
+            !event.target.closest(`#${panelId}, [aria-controls="${panelId}"]`)
+          )
+            setTool(null);
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'Tab') return;
           const controls = Array.from(
@@ -237,7 +278,8 @@ export default function ChatAssistant({
         }}
         onCancel={(event) => {
           event.preventDefault();
-          close();
+          if (tool) dismissTool(tool);
+          else close();
         }}
       >
         <div className={styles.panel}>
@@ -250,13 +292,24 @@ export default function ChatAssistant({
                   disabled={chat.historyBusy}
                   onClick={() => {
                     chat.clear();
-                    scrollToLatest();
+                    setTool(null);
+                    followLatest();
                     inputRef.current?.focus();
                   }}
                 >
                   {historyEnabled ? '新对话' : '清空对话'}
                 </button>
               )}
+              <button
+                type="button"
+                className={styles.maximize}
+                onClick={() => {
+                  preserveReadingPosition();
+                  setMaximized(!maximized);
+                }}
+              >
+                {maximized ? '还原侧栏' : '最大化'}
+              </button>
               <button
                 type="button"
                 className={styles.close}
@@ -267,36 +320,95 @@ export default function ChatAssistant({
               </button>
             </div>
           </header>
-          <p id="runagent-notice" className={styles.notice}>
+          <p id="runagent-notice" className="sr-only">
             {publicApi
               ? '查看公开训练统计，或结合跑步书籍与当地天气提问。'
               : privateChat
-                ? '私有试用 · 对话、训练结果和访问令牌仅保留在本页。'
+                ? historyEnabled
+                  ? '站主对话自动保存。访问令牌仅保留在本页。'
+                  : '私有试用 · 对话、训练结果和访问令牌仅保留在本页。'
                 : '开发环境 · 每次仅发送当前问题，对话仅保留在本页。个人数据是否可用由服务端决定。'}
           </p>
-          {trainingEnabled && (
-            <div className={styles.trainingHeader}>
-              {credentials}
-              <nav className={styles.modes} aria-label="助手模式">
-                <button
-                  type="button"
-                  aria-pressed={!showTraining}
-                  onClick={() => setMode('chat')}
+          {(trainingEnabled || hasHistory || hasOwnerAccess) && (
+            <div className={styles.toolbar}>
+              {trainingEnabled && (
+                <nav className={styles.modes} aria-label="助手模式">
+                  <button
+                    type="button"
+                    aria-pressed={!showTraining}
+                    onClick={() => setMode('chat')}
+                  >
+                    {publicApi ? '跑步问答' : '通用问答'}
+                  </button>
+                  <button
+                    ref={trainingModeRef}
+                    type="button"
+                    aria-pressed={showTraining}
+                    onClick={() => {
+                      chat.cancel();
+                      setMode('training');
+                      setTool(null);
+                    }}
+                  >
+                    {publicApi ? '训练统计' : '我的训练'}
+                  </button>
+                </nav>
+              )}
+              <div className={styles.tools}>
+                {hasHistory && (
+                  <button
+                    type="button"
+                    aria-expanded={tool === 'history'}
+                    aria-controls="runagent-tool-history"
+                    onClick={() => toggleTool('history')}
+                  >
+                    历史对话
+                  </button>
+                )}
+                {hasOwnerAccess && (
+                  <button
+                    type="button"
+                    aria-expanded={tool === 'owner'}
+                    aria-controls="runagent-tool-owner"
+                    onClick={() => toggleTool('owner')}
+                  >
+                    站主访问
+                  </button>
+                )}
+              </div>
+              {hasHistory && (
+                <div
+                  id="runagent-tool-history"
+                  className={styles.toolbarPanel}
+                  hidden={tool !== 'history'}
                 >
-                  {publicApi ? '跑步问答' : '通用问答'}
-                </button>
-                <button
-                  ref={trainingModeRef}
-                  type="button"
-                  aria-pressed={showTraining}
-                  onClick={() => {
-                    chat.cancel();
-                    setMode('training');
-                  }}
+                  {tool === 'history' && (
+                    <ConversationHistory
+                      key={tokenRevision}
+                      token={versionedToken}
+                      revision={chat.historyRevision}
+                      selectedId={chat.sessionId}
+                      loading={chat.historyBusy}
+                      sending={chat.pending}
+                      onOpen={(id) => {
+                        dismissTool('history');
+                        followLatest();
+                        void chat.openHistory(id);
+                      }}
+                      onRemove={(id) => void chat.removeHistory(id)}
+                    />
+                  )}
+                </div>
+              )}
+              {hasOwnerAccess && (
+                <div
+                  id="runagent-tool-owner"
+                  className={styles.toolbarPanel}
+                  hidden={tool !== 'owner'}
                 >
-                  {publicApi ? '训练统计' : '我的训练'}
-                </button>
-              </nav>
+                  {tokenField}
+                </div>
+              )}
             </div>
           )}
           {showTraining ? (
@@ -321,135 +433,97 @@ export default function ChatAssistant({
             )
           ) : (
             <>
-              {(chat.guest || (chat.owner && canSend)) && (
-                <ConversationHistory
-                  key={tokenRevision}
-                  token={versionedToken}
-                  revision={chat.historyRevision}
-                  selectedId={chat.sessionId}
-                  loading={chat.historyBusy}
-                  sending={chat.pending}
-                  onOpen={(id) => {
-                    scrollToLatest();
-                    void chat.openHistory(id);
-                  }}
-                  onRemove={(id) => void chat.removeHistory(id)}
-                />
-              )}
-              {chat.guest && chat.hasCompletedTurn && (
-                <div className={styles.historySave}>
-                  {chat.sessionId ? (
-                    <p role="status">已保存在此浏览器</p>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        disabled={chat.pending || chat.historyBusy}
-                        onClick={() => void chat.saveGuest()}
-                      >
-                        保存在此浏览器
-                      </button>
-                      <p>共用此浏览器的人也能打开这段对话。</p>
-                    </>
-                  )}
-                </div>
-              )}
-              {chat.historyError && (
-                <p role="alert" className={styles.historySave}>
-                  {chat.historyError}
-                </p>
-              )}
-              <div
-                ref={listRef}
-                className={styles.messages}
-                role="region"
-                aria-label="对话消息"
-                tabIndex={0}
-                onScroll={() => {
-                  const element = listRef.current;
-                  if (!element) return;
-                  const nearBottom =
-                    element.scrollHeight -
-                      element.scrollTop -
-                      element.clientHeight <
-                    48;
-                  followBottomRef.current = nearBottom;
-                  setReadingEarlier(!nearBottom);
-                }}
-              >
-                {chat.messages.length === 0 && (
-                  <div className={styles.empty}>
-                    <span className={styles.spark} aria-hidden="true">
-                      ✦
-                    </span>
-                    <h3>聊聊跑步吧</h3>
-                    <p>从一个小问题开始</p>
-                    {(publicApi
-                      ? [knowledgeExample, weatherExample]
-                      : examples
-                    ).map((question) => (
-                      <button
-                        key={question}
-                        type="button"
-                        disabled={chat.pending || chat.historyBusy}
-                        onClick={() => tryExample(question)}
-                      >
-                        {question}
-                        <span aria-hidden="true">↗</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {chat.messages.map((message) => (
-                  <article
-                    key={message.id}
-                    className={
-                      message.role === 'user' ? styles.user : styles.assistant
-                    }
-                    aria-label={message.role === 'user' ? '你' : '助手'}
-                  >
-                    <p className={styles.role}>
-                      {message.role === 'user' ? '你' : 'AI 跑步助手'}
-                    </p>
-                    <div className={styles.content}>
-                      {message.role === 'assistant' ? (
-                        <Suspense fallback={<p>{message.content}</p>}>
-                          <ChatAnswer content={message.content} />
-                        </Suspense>
-                      ) : (
-                        <p className={styles.question}>{message.content}</p>
-                      )}
-                    </div>
-                    {message.role === 'assistant' && (
-                      <RunningEvidenceDetails evidence={message.evidence} />
+              <div className={styles.readingArea}>
+                <div
+                  ref={listRef}
+                  className={styles.messages}
+                  role="region"
+                  aria-label="对话消息"
+                  tabIndex={0}
+                  onScroll={onScroll}
+                >
+                  <div className={styles.transcript} ref={transcriptRef}>
+                    {chat.messages.length === 0 && (
+                      <div className={styles.empty}>
+                        <span className={styles.spark} aria-hidden="true">
+                          ✦
+                        </span>
+                        <h3>聊聊跑步吧</h3>
+                        <p>从一个小问题开始</p>
+                        {(publicApi
+                          ? [knowledgeExample, weatherExample]
+                          : examples
+                        ).map((question) => (
+                          <button
+                            key={question}
+                            type="button"
+                            disabled={chat.pending || chat.historyBusy}
+                            onClick={() => tryExample(question)}
+                          >
+                            {question}
+                            <span aria-hidden="true">↗</span>
+                          </button>
+                        ))}
+                      </div>
                     )}
-                  </article>
-                ))}
-                {chat.pending ? (
-                  <StatusPanel
-                    kind="loading"
-                    title="正在思考…"
-                    description="最长等待 60 秒。可以取消等待后编辑问题。"
-                    actionLabel="取消等待"
-                    onAction={chat.cancel}
-                  />
-                ) : (
-                  <p role="status" className={styles.status}>
-                    {chat.messages.at(-1)?.role === 'assistant'
-                      ? '回答已就绪'
-                      : ''}
-                  </p>
+                    {chat.messages.map((message) => (
+                      <article
+                        key={message.id}
+                        data-message-id={message.id}
+                        className={
+                          message.role === 'user'
+                            ? styles.user
+                            : styles.assistant
+                        }
+                        aria-label={message.role === 'user' ? '你' : '助手'}
+                      >
+                        <p className={styles.role} data-message-heading>
+                          {message.role === 'user' ? '你' : 'AI 跑步助手'}
+                        </p>
+                        <div className={styles.content} data-message-body>
+                          {message.role === 'assistant' ? (
+                            <Suspense fallback={<p>{message.content}</p>}>
+                              <ChatAnswer content={message.content} />
+                            </Suspense>
+                          ) : (
+                            <p className={styles.question}>{message.content}</p>
+                          )}
+                        </div>
+                        {message.role === 'assistant' && (
+                          <RunningEvidenceDetails evidence={message.evidence} />
+                        )}
+                      </article>
+                    ))}
+                    {chat.pending ? (
+                      <StatusPanel
+                        kind="loading"
+                        title="正在思考…"
+                        description="最长等待 60 秒。可以取消等待后编辑问题。"
+                        actionLabel="取消等待"
+                        onAction={chat.cancel}
+                      />
+                    ) : (
+                      <p role="status" className={styles.status}>
+                        {chat.messages.at(-1)?.role === 'assistant'
+                          ? '回答已就绪'
+                          : ''}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {hasMessagesBelow && (
+                  <button
+                    type="button"
+                    className={styles.latest}
+                    onClick={() => {
+                      followLatest();
+                      listRef.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    查看最新消息 <span aria-hidden="true">↓</span>
+                  </button>
                 )}
               </div>
-              {readingEarlier && (
-                <button
-                  type="button"
-                  className={styles.latest}
-                  onClick={scrollToLatest}
-                >
-                  查看最新消息 ↓
-                </button>
-              )}
               <form
                 className={styles.composer}
                 onSubmit={(event) => {
@@ -457,78 +531,133 @@ export default function ChatAssistant({
                   send();
                 }}
               >
-                {chat.error && (
-                  <StatusPanel
-                    kind="error"
-                    title="回答暂不可用"
-                    description={chat.error}
-                  />
-                )}
-                {trainingEnabled ? null : credentials}
-                {publicApi && (
-                  <RunningLocationFields
-                    location={location}
-                    onChange={changeLocation}
-                    disabled={chat.pending}
-                    deviceCity={deviceCity}
-                  />
-                )}
-                <label
-                  htmlFor="runagent-question"
-                  className={styles.inputLabel}
-                >
-                  你的问题
-                </label>
-                <textarea
-                  ref={inputRef}
-                  id="runagent-question"
-                  rows={3}
-                  maxLength={
-                    privateChat || publicApi
-                      ? CHAT_MAX_LENGTH * 2
-                      : CHAT_MAX_LENGTH
-                  }
-                  value={chat.draft}
-                  readOnly={chat.pending}
-                  placeholder="输入跑步相关的问题…"
-                  aria-describedby="runagent-input-hint"
-                  onChange={(event) => chat.setDraft(event.target.value)}
-                  onCompositionStart={() => {
-                    composingRef.current = true;
-                  }}
-                  onCompositionEnd={() => {
-                    composingRef.current = false;
-                  }}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === 'Enter' &&
-                      !event.shiftKey &&
-                      !composingRef.current &&
-                      !event.nativeEvent.isComposing &&
-                      event.keyCode !== 229
-                    ) {
-                      event.preventDefault();
-                      send();
+                <div className={styles.composerContent}>
+                  {chat.error && (
+                    <StatusPanel
+                      kind="error"
+                      title="回答暂不可用"
+                      description={chat.error}
+                    />
+                  )}
+                  {chat.historyError && (
+                    <p role="alert" className={styles.composerNote}>
+                      {chat.historyError}
+                    </p>
+                  )}
+                  {(publicApi || (chat.guest && chat.hasCompletedTurn)) && (
+                    <div className={styles.composerTools}>
+                      {publicApi && (
+                        <button
+                          type="button"
+                          className={styles.weatherToggle}
+                          aria-label={
+                            weatherSummary === '天气设置'
+                              ? weatherSummary
+                              : `天气设置 · ${weatherSummary}`
+                          }
+                          aria-expanded={tool === 'weather'}
+                          aria-controls="runagent-tool-weather"
+                          onClick={() => toggleTool('weather')}
+                        >
+                          {weatherSummary}
+                        </button>
+                      )}
+                      {chat.guest &&
+                        chat.hasCompletedTurn &&
+                        (chat.sessionId ? (
+                          <p className={styles.composerNote} role="status">
+                            已保存在此浏览器
+                          </p>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-describedby="runagent-save-notice"
+                            disabled={chat.pending || chat.historyBusy}
+                            onClick={() => void chat.saveGuest()}
+                          >
+                            保存在此浏览器
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                  {chat.guest && chat.hasCompletedTurn && !chat.sessionId && (
+                    <p
+                      className={styles.composerNote}
+                      id="runagent-save-notice"
+                    >
+                      共用此浏览器的人也能打开这段对话。
+                    </p>
+                  )}
+                  {publicApi && (
+                    <div
+                      id="runagent-tool-weather"
+                      className={styles.weatherPanel}
+                      hidden={tool !== 'weather'}
+                    >
+                      {tool === 'weather' && (
+                        <RunningLocationFields
+                          location={location}
+                          onChange={changeLocation}
+                          disabled={chat.pending}
+                          deviceCity={deviceCity}
+                        />
+                      )}
+                    </div>
+                  )}
+                  <label htmlFor="runagent-question" className="sr-only">
+                    你的问题
+                  </label>
+                  <textarea
+                    ref={inputRef}
+                    id="runagent-question"
+                    rows={2}
+                    maxLength={
+                      privateChat || publicApi
+                        ? CHAT_MAX_LENGTH * 2
+                        : CHAT_MAX_LENGTH
                     }
-                  }}
-                />
-                <div className={styles.composerFooter}>
-                  <span id="runagent-input-hint">
-                    Enter 发送 · Shift+Enter 换行
-                  </span>
-                  <button
-                    type="submit"
-                    className={styles.send}
-                    disabled={
-                      chat.pending ||
-                      chat.historyBusy ||
-                      !canSend ||
-                      !chat.draft.trim()
-                    }
-                  >
-                    {chat.error ? '重试' : '发送'}{' '}
-                    <span aria-hidden="true">↑</span>
-                  </button>
+                    value={chat.draft}
+                    readOnly={chat.pending}
+                    placeholder="输入跑步相关的问题…"
+                    aria-describedby="runagent-input-hint"
+                    onChange={(event) => chat.setDraft(event.target.value)}
+                    onCompositionStart={() => {
+                      composingRef.current = true;
+                    }}
+                    onCompositionEnd={() => {
+                      composingRef.current = false;
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === 'Enter' &&
+                        !event.shiftKey &&
+                        !composingRef.current &&
+                        !event.nativeEvent.isComposing &&
+                        event.keyCode !== 229
+                      ) {
+                        event.preventDefault();
+                        send();
+                      }
+                    }}
+                  />
+                  <div className={styles.composerFooter}>
+                    <span id="runagent-input-hint">
+                      Enter 发送 · Shift+Enter 换行
+                    </span>
+                    <button
+                      type="submit"
+                      className={styles.send}
+                      disabled={
+                        chat.pending ||
+                        chat.historyBusy ||
+                        !canSend ||
+                        !chat.draft.trim()
+                      }
+                    >
+                      {chat.error ? '重试' : '发送'}{' '}
+                      <span aria-hidden="true">↑</span>
+                    </button>
+                  </div>
                 </div>
               </form>
             </>

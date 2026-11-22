@@ -117,7 +117,10 @@ test('Classic private assistant queries training stats and still sends general c
         const summary = dialog.getByRole('button', { name: '查询汇总' });
         assert.equal(await summary.isDisabled(), true);
         assert.equal(requests.length, 0);
+        await dialog.getByRole('button', { name: '站主访问' }).click();
         await accessToken.fill(token);
+        await page.keyboard.press('Escape');
+        assert.equal(await accessToken.isVisible(), false);
         const startDate = dialog.getByLabel('开始日期');
         const endDate = dialog.getByLabel('结束日期');
         assert.equal(await startDate.inputValue(), '2026-11-13');

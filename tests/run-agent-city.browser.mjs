@@ -78,6 +78,7 @@ test('public assistant suggests an editable city only when opened', async (t) =>
         assert.equal(activityRequests, 1);
         assert.equal(cityRequests, 0);
         await launcher.click();
+        await page.getByRole('button', { name: /^天气设置/ }).click();
         const city = page.getByLabel('出跑城市');
         const cityResponse = page.waitForResponse('**/api/visitor-city');
         await Promise.race([cityRequested.promise, cityResponse]);
@@ -102,6 +103,7 @@ test('public assistant suggests an editable city only when opened', async (t) =>
           const expected = scenario === 'edited' ? '杭州' : '';
           await page.getByRole('button', { name: '关闭聊天' }).click();
           await launcher.click();
+          await page.getByRole('button', { name: /^天气设置/ }).click();
           assert.equal(await city.inputValue(), expected);
           await city.fill('苏州');
           assert.equal(await city.inputValue(), '苏州');
@@ -195,6 +197,7 @@ test('public assistant suggests an editable city only when opened', async (t) =>
           ? page.waitForRequest('https://api.bigdatacloud.net/**')
           : null;
         await launcher.click();
+        await page.getByRole('button', { name: /^天气设置/ }).click();
         const city = page.getByLabel('出跑城市', { exact: true });
         await page.waitForFunction(
           () =>
@@ -262,6 +265,7 @@ test('public assistant suggests an editable city only when opened', async (t) =>
             await city.fill('杭州');
             await page.getByRole('button', { name: '关闭聊天' }).click();
             await launcher.click();
+            await page.getByRole('button', { name: /^天气设置/ }).click();
             assert.equal(await city.inputValue(), '杭州');
             assert.equal(await page.evaluate(() => window.permissionChecks), 1);
           }

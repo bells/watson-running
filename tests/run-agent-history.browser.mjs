@@ -178,6 +178,9 @@ test('Classic conversation history restores only saved guest chats and keeps own
           .fill('晚到的站主回答');
         await dialog.getByRole('button', { name: '发送', exact: true }).click();
         const finishReply = await heldReply;
+        await dialog
+          .getByRole('button', { name: '站主访问', exact: true })
+          .click();
         await dialog.getByRole('button', { name: '退出站主模式' }).click();
         await finishReply().catch(() => {});
         assert.equal(await dialog.getByText('晚到的私有内容').count(), 0);
@@ -195,5 +198,125 @@ test('Classic conversation history restores only saved guest chats and keeps own
         await page.close();
       }
     });
+  }
+});
+
+test('Classic keeps long answers readable on a short desktop viewport', async (t) => {
+  process.env.VITE_RUN_AGENT_PUBLIC_API = 'true';
+  process.env.VITE_RUN_AGENT_CHAT_HISTORY = 'true';
+  const vite = await createServer({
+    logLevel: 'error',
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  t.after(() => vite.close());
+  await vite.listen();
+  const origin = `http://127.0.0.1:${vite.httpServer.address().port}`;
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+
+  const page = await browser.newPage({
+    viewport: { width: 1390, height: 744 },
+    colorScheme: 'dark',
+  });
+  page.setDefaultTimeout(6000);
+  const paragraphs = Array.from(
+    { length: 24 },
+    (_, index) =>
+      `第${index + 1}段。长跑训练应按体感调整强度，安排容易恢复的距离，并结合天气条件安排补给。`
+  );
+  let releaseReply;
+  const pendingReply = new Promise((resolve) => {
+    releaseReply = resolve;
+  });
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/src/static/activities.json' && !url.search)
+      return route.fulfill({ json: [] });
+    if (url.pathname === '/api/visitor-city')
+      return route.fulfill({ json: { city: '深圳' } });
+    if (url.pathname === '/api/v1/chat') {
+      const isFollowUp =
+        route.request().postDataJSON().message === '这条回答先等一下';
+      if (isFollowUp) await pendingReply;
+      return route.fulfill({
+        json: {
+          requestId: 'long-answer',
+          content: isFollowUp
+            ? '后续训练建议已就绪。'
+            : paragraphs.join('\n\n'),
+        },
+      });
+    }
+    return route.continue();
+  });
+
+  await page.goto(origin);
+  await page.getByRole('button', { name: 'AI 跑步助手' }).click();
+  const dialog = page.getByRole('dialog', { name: 'AI 跑步助手' });
+  const transcript = dialog.getByRole('region', { name: '对话消息' });
+  const question = dialog.getByLabel('你的问题');
+  const weather = dialog.getByRole('button', { name: /^天气设置/ });
+  assert.equal(await dialog.getByLabel('出跑城市').isVisible(), false);
+  await weather.click();
+  await dialog.getByLabel('出跑城市').fill('上海');
+  await weather.click();
+  assert.equal(await dialog.getByLabel('出跑城市').isVisible(), false);
+
+  await question.fill('给我一段完整的训练建议');
+  await dialog.getByRole('button', { name: '发送', exact: true }).click();
+  const answer = dialog.getByRole('article', { name: '助手' });
+  const opening = answer.getByText(paragraphs[0], { exact: true });
+  await opening.waitFor();
+  const compact = await dialog.boundingBox();
+  const reading = await transcript.boundingBox();
+  const first = await opening.boundingBox();
+  assert.ok(compact.width <= 540);
+  assert.ok(reading.height >= 420, `reading area was ${reading.height}px`);
+  t.diagnostic(
+    `Collapsed tools leave ${reading.height}px for reading at 1390 × 744`
+  );
+  assert.ok(
+    first.y >= reading.y && first.y + first.height <= reading.y + reading.height
+  );
+
+  const middle = answer.getByText(paragraphs[10], { exact: true });
+  await middle.evaluate((element) =>
+    element.scrollIntoView({ block: 'start' })
+  );
+  await question.fill('这一条草稿需要保留');
+  await dialog.getByRole('button', { name: '最大化', exact: true }).click();
+  assert.equal((await dialog.boundingBox()).width, 1390);
+  assert.equal(await question.inputValue(), '这一条草稿需要保留');
+  const expandedReading = await transcript.boundingBox();
+  const expandedMiddle = await middle.boundingBox();
+  assert.ok(Math.abs(expandedMiddle.y - expandedReading.y) < 70);
+  await dialog.getByRole('button', { name: '还原侧栏', exact: true }).click();
+  assert.equal((await dialog.boundingBox()).width, compact.width);
+  assert.equal(await question.inputValue(), '这一条草稿需要保留');
+  await dialog.getByRole('button', { name: '查看最新消息' }).click();
+  const remaining = await transcript.evaluate(
+    (element) => element.scrollHeight - element.scrollTop - element.clientHeight
+  );
+  assert.ok(remaining < 4);
+
+  await question.fill('这条回答先等一下');
+  await dialog.getByRole('button', { name: '发送', exact: true }).click();
+  await dialog.getByRole('button', { name: '取消等待' }).waitFor();
+  try {
+    await middle.evaluate((element) =>
+      element.scrollIntoView({ block: 'start' })
+    );
+    await dialog.getByRole('button', { name: '查看最新消息' }).waitFor();
+    const before = await transcript.evaluate((element) => element.scrollTop);
+    releaseReply();
+    await dialog.getByText('后续训练建议已就绪。', { exact: true }).waitFor();
+    assert.ok(
+      Math.abs(
+        (await transcript.evaluate((element) => element.scrollTop)) - before
+      ) < 4
+    );
+  } finally {
+    releaseReply();
   }
 });
