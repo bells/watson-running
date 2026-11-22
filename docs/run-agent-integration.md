@@ -14,7 +14,7 @@ The IP suggestion displays a Chinese city name when it matches the project regio
 
 ## Private assistant
 
-`VITE_RUN_AGENT_PRIVATE_CHAT=true` enables the Classic assistant for a private Vercel deployment. General chat sends only the current question to same-origin `POST /api/v1/chat` with a bearer token. Vercel forwards the exact route to RunAgent. The token and transcript live in page memory.
+`VITE_RUN_AGENT_PRIVATE_CHAT=true` enables the Classic assistant for a private Vercel deployment. With the history flag off, general chat sends the current question to same-origin `POST /api/v1/chat` with a bearer token. Vercel forwards the exact route to RunAgent. The token and transcript live in page memory.
 
 The **我的训练** view also requires `VITE_RUN_AGENT_PRIVATE_TRAINING=true` at build time. It reuses the same in-memory token and uses a separate same-origin `POST /api/v1/training/stats` route. **日期汇总** supports the last 7 or 30 calendar days, including today in the browser's timezone, or a custom inclusive range up to 366 days. **个人最佳** queries an estimated whole-activity result for the selected distance. Results show the latest activity date in the snapshot when known. The view clears private results when closed, when returning to chat, or when the token changes. Training queries send only their dates or distance selector. RunAgent computes results from the private MCP data path without a model call.
 
@@ -28,6 +28,15 @@ The application also implements these unversioned backend APIs for separate use:
 | `POST /api/agent`      | `{ "conversationId"?: string, "message": string }` → `{ "conversationId": string, "executionId": string, "toolCallCount": number, "content": string }`; `conversationId` is at most 100 characters and limited to letters, digits, `_` and `-` | No Agent client or entry  |
 
 `/api/agent` has bounded, process-local conversation Memory and Running Tools for summary, recent runs and personal best. `/api/chat` and `/api/chat/stream` remain stateless across requests, although they can invoke a Running Tool during one request. A `conversationId` is neither authentication nor authorization. The backend's `docs/watson-running-integration.md` still uses a v0.2 status table; the current controller, model and Memory sources are the status authority until that document is updated in its own repository.
+
+## Classic 历史对话
+
+先部署支持历史参数和站主会话接口的 RunAgent，再用 `VITE_RUN_AGENT_CHAT_HISTORY=true` 构建前端。该开关适用于已启用的 Classic 公开或站主问答。新部署需在 RunAgent 上启用 `RUN_AGENT_CONVERSATIONS_ENABLED=true`，并配置 SQLite 持久卷和 Caddy 会话路由。
+
+- 访客的新对话默认临时。选择 **保存在此浏览器** 后，完整问答写入当前站点的 IndexedDB，按最近活动保留 30 天、最多 30 个会话。共用浏览器的访客能查看这些记录，也可删除单条或清空本机历史。
+- 站主授权后，完整问答自动写入 RunAgent 的 SQLite。换设备后用同一站主令牌访问。退出站主模式会卸下站主对话。令牌仍只保留在页面内存中。
+- 续聊的模型上下文包括最近最多四个完整轮次，每条保留最多 750 UTF-8 字节。页面可回看完整消息。访客由浏览器提交近期文本，站主由 RunAgent 读取该会话记录。
+- 用 `pnpm test:chat:history` 运行本地 Chromium 回归。测试使用合成响应。
 
 ## Classic post-run review
 

@@ -378,3 +378,55 @@
     padding-inline: 1rem;
   }
 }
+
+.history {
+  margin: 0.25rem 1.25rem;
+  border-block: 1px solid var(--running-border);
+  font-size: 0.875rem;
+}
+
+.history > summary {
+  padding: 0.65rem 0;
+  cursor: pointer;
+}
+
+.historyList {
+  max-height: min(12rem, 27dvh);
+  overflow: auto;
+  padding-block-end: 0.35rem;
+}
+
+.historyList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.historyTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.historyTitle[aria-current='true'] {
+  color: var(--running-accent);
+  font-weight: 600;
+}
+
+.historySave {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline: 1.25rem;
+  color: var(--running-muted);
+  font-size: 0.75rem;
+}
+
+.historySave button {
+  color: var(--running-accent);
+  flex-shrink: 0;
+}

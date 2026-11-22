@@ -1,0 +1,172 @@
+import {
+  CHAT_TIMEOUT_MS,
+  ChatError,
+  isPrivateChatToken,
+  type ChatRequest,
+} from './runAgentChat';
+import { readRunningEvidence, type RunningEvidence } from './runAgentEvidence';
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  updatedAt: number;
+}
+
+export interface ChatTurn {
+  id: string;
+  question: string;
+  answer: string;
+  evidence?: RunningEvidence;
+}
+
+export interface HistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+const path = '/api/v1/conversations';
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const encoder = new TextEncoder();
+
+function excerpt(content: string) {
+  let bytes = 0;
+  let result = '';
+  for (const point of content) {
+    bytes += encoder.encode(point).length;
+    if (bytes > 750) break;
+    result += point;
+  }
+  return result;
+}
+
+export function recentHistory(turns: ChatTurn[]): HistoryMessage[] {
+  return turns.slice(-4).flatMap(({ question, answer }) => {
+    const content = [excerpt(question), excerpt(answer)];
+    if (content.some((part) => !part.trim())) return [];
+    return [
+      { role: 'user', content: content[0] },
+      { role: 'assistant', content: content[1] },
+    ] satisfies HistoryMessage[];
+  });
+}
+
+export function conversationTitle(question: string) {
+  return [...question.trim().replace(/\s+/g, ' ')].slice(0, 48).join('');
+}
+
+function readSummary(value: unknown): ConversationSummary {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('id' in value) ||
+    typeof value.id !== 'string' ||
+    !uuid.test(value.id) ||
+    !('title' in value) ||
+    typeof value.title !== 'string' ||
+    !('updatedAt' in value) ||
+    typeof value.updatedAt !== 'number' ||
+    !Number.isFinite(value.updatedAt)
+  )
+    throw new ChatError('invalid');
+  return { id: value.id, title: value.title, updatedAt: value.updatedAt };
+}
+
+function readTurn(value: unknown): ChatTurn {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('id' in value) ||
+    typeof value.id !== 'string' ||
+    !uuid.test(value.id) ||
+    !('question' in value) ||
+    typeof value.question !== 'string' ||
+    !('answer' in value) ||
+    typeof value.answer !== 'string'
+  )
+    throw new ChatError('invalid');
+  return {
+    id: value.id,
+    question: value.question,
+    answer: value.answer,
+    evidence:
+      'evidence' in value ? readRunningEvidence(value.evidence) : undefined,
+  };
+}
+
+function readList<T>(value: unknown, read: (_item: unknown) => T): T[] {
+  if (!Array.isArray(value)) throw new ChatError('invalid');
+  return value.map(read);
+}
+
+async function ownerRequest(
+  token: string,
+  path: string,
+  signal: AbortSignal,
+  init: { method?: 'POST' | 'DELETE'; body?: string } = {}
+): Promise<unknown> {
+  if (!isPrivateChatToken(token)) throw new ChatError('unauthorized');
+  const timeout = AbortSignal.timeout(CHAT_TIMEOUT_MS);
+  const headers = new Headers();
+  headers.set('Authorization', `Bearer ${token}`);
+  if (init.body) headers.set('Content-Type', 'application/json');
+  try {
+    const response = await fetch(path, {
+      ...init,
+      headers,
+      signal: AbortSignal.any([timeout, signal]),
+      credentials: 'omit',
+      redirect: 'error',
+      cache: 'no-store',
+    });
+    if (response.status === 401) throw new ChatError('unauthorized');
+    if (response.status === 404) throw new ChatError('conversationMissing');
+    if (response.status === 429 || response.status === 409)
+      throw new ChatError('rateLimited');
+    if (!response.ok) throw new ChatError('http');
+    if (response.status === 204) return;
+    try {
+      return await response.json();
+    } catch {
+      throw new ChatError('invalid');
+    }
+  } catch (error: unknown) {
+    if (signal.aborted) throw new ChatError('cancelled');
+    if (timeout.aborted) throw new ChatError('timeout');
+    if (error instanceof ChatError) throw error;
+    throw new ChatError('network');
+  }
+}
+
+export const ownerConversations = {
+  async list(token: string, signal: AbortSignal) {
+    return readList(await ownerRequest(token, path, signal), readSummary);
+  },
+  async read(token: string, id: string, signal: AbortSignal) {
+    return readList(
+      await ownerRequest(token, `${path}/${id}`, signal),
+      readTurn
+    );
+  },
+  async remove(token: string, id: string, signal: AbortSignal) {
+    await ownerRequest(token, `${path}/${id}`, signal, { method: 'DELETE' });
+  },
+  async send(
+    token: string,
+    id: string,
+    request: Pick<ChatRequest, 'message' | 'context'> & {
+      clientTurnId: string;
+      create: boolean;
+    },
+    signal: AbortSignal
+  ) {
+    const turn = readTurn(
+      await ownerRequest(token, `${path}/${id}/turns`, signal, {
+        method: 'POST',
+        body: JSON.stringify(request),
+      })
+    );
+    if (turn.id !== request.clientTurnId || turn.question !== request.message)
+      throw new ChatError('invalid');
+    return turn;
+  },
+};

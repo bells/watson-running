@@ -21,6 +21,18 @@
       "destination": "https://run-api.watsonzhu.cn/api/v1/chat"
     },
     {
+      "source": "/api/v1/conversations",
+      "destination": "https://run-api.watsonzhu.cn/api/v1/conversations"
+    },
+    {
+      "source": "/api/v1/conversations/:id([0-9a-f-]{36})",
+      "destination": "https://run-api.watsonzhu.cn/api/v1/conversations/:id"
+    },
+    {
+      "source": "/api/v1/conversations/:id([0-9a-f-]{36})/turns",
+      "destination": "https://run-api.watsonzhu.cn/api/v1/conversations/:id/turns"
+    },
+    {
       "source": "/api/v1/training/stats",
       "destination": "https://run-api.watsonzhu.cn/api/v1/training/stats"
     },
@@ -29,7 +41,7 @@
       "destination": "https://run-api.watsonzhu.cn/api/v1/runs/:runId/review"
     },
     {
-      "source": "/:spa((?!assets(?:/|$)|run-review-evidence(?:/|$)|api/v1/runs(?:/|$)|api/visitor-city(?:/|$)).*)",
+      "source": "/:spa((?!assets(?:/|$)|run-review-evidence(?:/|$)|api/v1/conversations(?:/|$)|api/v1/runs(?:/|$)|api/visitor-city(?:/|$)).*)",
       "destination": "/"
     }
   ]

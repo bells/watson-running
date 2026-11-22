@@ -1,3 +1,4 @@
+import ConversationHistory from './ConversationHistory';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useRunAgentChat } from '@core/hooks/useRunAgentChat';
 import {
@@ -46,7 +47,10 @@ export default function ChatAssistant({
     : privateChat
       ? accessToken
       : undefined;
-  const chat = useRunAgentChat(versionedToken, publicApi);
+  const historyEnabled =
+    (publicApi || privateChat) &&
+    import.meta.env.VITE_RUN_AGENT_CHAT_HISTORY === 'true';
+  const chat = useRunAgentChat(versionedToken, publicApi, historyEnabled);
   const accessTokenRef = useRef<HTMLInputElement>(null);
   const trainingModeRef = useRef<HTMLButtonElement>(null);
   const canSend = publicApi
@@ -115,7 +119,7 @@ export default function ChatAssistant({
   }
 
   function send() {
-    if (canSend)
+    if (canSend && !chat.historyBusy)
       void chat.send(
         publicApi
           ? runningAdviceContext(location.city, location.runningAt)
@@ -138,7 +142,7 @@ export default function ChatAssistant({
       setEditedLocation({ city: exampleCity, manualCity: true, runningAt: '' });
     }
     chat.setDraft(question);
-    if (canSend) void chat.send(context, question);
+    if (canSend && !chat.historyBusy) void chat.send(context, question);
   }
 
   const tokenField =
@@ -155,8 +159,22 @@ export default function ChatAssistant({
           placeholder="输入 RunAgent 访问令牌"
           value={accessToken}
           readOnly={chat.pending}
-          onChange={(event) => setAccessToken(event.target.value)}
+          onChange={(event) => {
+            if (event.target.value.trim() !== accessToken) chat.clear();
+            setAccessToken(event.target.value);
+          }}
         />
+        {historyEnabled && accessToken && (
+          <button
+            type="button"
+            onClick={() => {
+              chat.clear();
+              setAccessToken('');
+            }}
+          >
+            退出站主模式
+          </button>
+        )}
       </div>
     ) : null;
 
@@ -229,13 +247,14 @@ export default function ChatAssistant({
               {!showTraining && (
                 <button
                   type="button"
+                  disabled={chat.historyBusy}
                   onClick={() => {
                     chat.clear();
                     scrollToLatest();
                     inputRef.current?.focus();
                   }}
                 >
-                  清空对话
+                  {historyEnabled ? '新对话' : '清空对话'}
                 </button>
               )}
               <button
@@ -302,6 +321,44 @@ export default function ChatAssistant({
             )
           ) : (
             <>
+              {(chat.guest || (chat.owner && canSend)) && (
+                <ConversationHistory
+                  key={tokenRevision}
+                  token={versionedToken}
+                  revision={chat.historyRevision}
+                  selectedId={chat.sessionId}
+                  loading={chat.historyBusy}
+                  sending={chat.pending}
+                  onOpen={(id) => {
+                    scrollToLatest();
+                    void chat.openHistory(id);
+                  }}
+                  onRemove={(id) => void chat.removeHistory(id)}
+                />
+              )}
+              {chat.guest && chat.hasCompletedTurn && (
+                <div className={styles.historySave}>
+                  {chat.sessionId ? (
+                    <p role="status">已保存在此浏览器</p>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={chat.pending || chat.historyBusy}
+                        onClick={() => void chat.saveGuest()}
+                      >
+                        保存在此浏览器
+                      </button>
+                      <p>共用此浏览器的人也能打开这段对话。</p>
+                    </>
+                  )}
+                </div>
+              )}
+              {chat.historyError && (
+                <p role="alert" className={styles.historySave}>
+                  {chat.historyError}
+                </p>
+              )}
               <div
                 ref={listRef}
                 className={styles.messages}
@@ -334,7 +391,7 @@ export default function ChatAssistant({
                       <button
                         key={question}
                         type="button"
-                        disabled={chat.pending}
+                        disabled={chat.pending || chat.historyBusy}
                         onClick={() => tryExample(question)}
                       >
                         {question}
@@ -462,7 +519,12 @@ export default function ChatAssistant({
                   <button
                     type="submit"
                     className={styles.send}
-                    disabled={chat.pending || !canSend || !chat.draft.trim()}
+                    disabled={
+                      chat.pending ||
+                      chat.historyBusy ||
+                      !canSend ||
+                      !chat.draft.trim()
+                    }
                   >
                     {chat.error ? '重试' : '发送'}{' '}
                     <span aria-hidden="true">↑</span>

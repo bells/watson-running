@@ -11,6 +11,26 @@
     },
     "context": {
       "$ref": "https://run.watsonzhu.cn/contracts/runagent-v1/advice.schema.json#/definitions/context"
+    },
+    "history": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "Anonymous chat only. Complete alternating user and assistant pairs, at most 750 UTF-8 bytes per message.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "content"],
+        "properties": {
+          "role": {
+            "enum": ["user", "assistant"]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 750,
+            "pattern": "\\S"
+          }
+        }
+      }
     }
   },
   "required": ["message"],

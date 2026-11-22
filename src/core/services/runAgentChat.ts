@@ -1,3 +1,4 @@
+import type { HistoryMessage } from './runAgentConversations';
 import {
   readRunningEvidence,
   type RunningAdviceContext,
@@ -7,6 +8,7 @@ import {
 export interface ChatRequest {
   message: string;
   context?: Pick<RunningAdviceContext, 'city' | 'runningAt'>;
+  history?: HistoryMessage[];
 }
 
 export interface ChatResponse {
@@ -33,7 +35,8 @@ type ChatErrorKind =
   | 'invalid'
   | 'cancelled'
   | 'unauthorized'
-  | 'rateLimited';
+  | 'rateLimited'
+  | 'conversationMissing';
 
 const errorMessages: Record<ChatErrorKind, string> = {
   input: '请输入 1–4000 字的问题。',
@@ -44,6 +47,7 @@ const errorMessages: Record<ChatErrorKind, string> = {
   cancelled: '已取消等待。',
   unauthorized: '访问令牌不正确，请检查后重试。',
   rateLimited: '请求过于频繁，请等几秒再试。',
+  conversationMissing: '这条对话已不可用，请打开其他历史或开始新对话。',
 };
 
 export class ChatError extends Error {
@@ -90,12 +94,15 @@ export async function requestChat(
     if (accessToken !== undefined)
       headers.Authorization = `Bearer ${accessToken}`;
     const context = versioned ? request.context : undefined;
+    const history =
+      publicApi && accessToken === undefined ? request.history : undefined;
     const response = await fetch(versioned ? '/api/v1/chat' : '/api/chat', {
       method: 'POST',
       headers,
       body: JSON.stringify({
         message,
         ...(context && { context }),
+        ...(history?.length && { history }),
       } satisfies ChatRequest),
       signal: controller.signal,
       credentials: 'omit',

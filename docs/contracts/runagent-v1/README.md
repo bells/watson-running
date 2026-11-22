@@ -8,6 +8,19 @@
 
 复盘 POST 按活动 ID 生成报告。可选 `adviceContext` 可附上当次请求的天气，响应中顶层 `weather` 只用于当前浏览器展示。报告里的 `knowledge` 可随同已保存的报告由 GET 返回。
 
+## 聊天历史
+
+访客可在 `POST /api/v1/chat` 的 JSON 中附上 `history`。数组按时间升序交替存放 `{"role":"user","content":"…"}` 和 `{"role":"assistant","content":"…"}`，最多四对，每条最多 750 UTF-8 字节。后端校验完整配对、角色及字节长度。
+
+以下接口要求站主 Bearer 令牌，响应带 `Cache-Control: no-store`。会话 ID 和客户端轮次 ID 使用小写 UUID。旧版 `POST /api/v1/chat` 不带历史的请求继续可用。
+
+| 接口                                    | 响应或请求                                                                                                                 |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/conversations`             | 按最近活动返回 `[{id,title,updatedAt}]`，时间为 Unix 毫秒                                                                  |
+| `GET /api/v1/conversations/{id}`        | 返回按时间排列的 `[{id,question,answer,evidence?}]`                                                                        |
+| `POST /api/v1/conversations/{id}/turns` | 请求 `{clientTurnId,create,message,context?}`，返回已保存轮次。首轮用 `create:true`，后续用 `false`。同一轮次重试沿用其 ID |
+| `DELETE /api/v1/conversations/{id}`     | 返回 `204`。后续读取或续聊返回 `404`                                                                                       |
+
 ## 训练统计
 
 `POST /api/v1/training/stats` 接收 `training-request.schema.json` 中的两种请求。响应符合 `training-response.schema.json`，带 `requestId` 和 `Cache-Control: no-store`。

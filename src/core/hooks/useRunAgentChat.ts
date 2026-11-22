@@ -1,50 +1,158 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CHAT_MAX_LENGTH,
   ChatError,
   requestChat,
 } from '../services/runAgentChat';
-import type {
-  RunningAdviceContext,
-  RunningEvidence,
-} from '../services/runAgentEvidence';
+import {
+  ownerConversations,
+  recentHistory,
+  type ChatTurn,
+} from '../services/runAgentConversations';
+import { guestConversations } from '../services/runAgentGuestHistory';
+import type { RunningAdviceContext } from '../services/runAgentEvidence';
 
-export interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  evidence?: RunningEvidence;
+type DraftTurn = Pick<ChatTurn, 'id' | 'question'>;
+interface Session {
+  id?: string;
+  turns: ChatTurn[];
 }
 
-export function useRunAgentChat(accessToken?: string, publicApi = false) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+export function useRunAgentChat(
+  accessToken?: string,
+  publicApi = false,
+  historyEnabled = false
+) {
+  const [previousToken, setPreviousToken] = useState(accessToken);
+  const [session, setSession] = useState<Session>({ turns: [] });
+  const [unsent, setUnsent] = useState<DraftTurn | null>(null);
   const [draft, setDraft] = useState('');
-  const [pending, setPending] = useState(false);
+  const [operation, setOperation] = useState<'send' | 'history' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyRevision, setHistoryRevision] = useState(0);
   const activeRef = useRef<AbortController | null>(null);
+  const retryRef = useRef<{ id: string; key: string; turnId: string } | null>(
+    null
+  );
+
+  if (previousToken !== accessToken) {
+    setPreviousToken(accessToken);
+    setSession({ turns: [] });
+    setUnsent(null);
+    setDraft('');
+    setOperation(null);
+    setError(null);
+    setHistoryError(null);
+  }
 
   useEffect(
     () => () => {
       const controller = activeRef.current;
       activeRef.current = null;
+      retryRef.current = null;
       controller?.abort();
     },
-    []
+    [accessToken]
   );
+
+  const ownerToken = historyEnabled && accessToken ? accessToken : undefined;
+  const guest = historyEnabled && publicApi && accessToken === undefined;
 
   function cancel() {
     const controller = activeRef.current;
-    // Invalidate callbacks before aborting, including already resolved requests.
     activeRef.current = null;
     controller?.abort();
-    setPending(false);
+    setOperation(null);
   }
 
   function clear() {
     cancel();
-    setMessages([]);
+    retryRef.current = null;
+    setSession({ turns: [] });
+    setUnsent(null);
     setDraft('');
     setError(null);
+    setHistoryError(null);
+    setHistoryRevision((value) => value + 1);
+  }
+
+  function start(kind: 'send' | 'history') {
+    const controller = new AbortController();
+    activeRef.current = controller;
+    setOperation(kind);
+    setHistoryError(null);
+    return controller;
+  }
+
+  function finish(controller: AbortController) {
+    if (activeRef.current !== controller) return;
+    activeRef.current = null;
+    setOperation(null);
+  }
+
+  async function openHistory(id: string) {
+    cancel();
+    const controller = start('history');
+    try {
+      const turns = ownerToken
+        ? await ownerConversations.read(ownerToken, id, controller.signal)
+        : await guestConversations.read(id);
+      if (activeRef.current !== controller) return;
+      if (!turns) throw new ChatError('conversationMissing');
+      retryRef.current = null;
+      setSession({ id, turns });
+      setUnsent(null);
+      setDraft('');
+      setError(null);
+    } catch (failure: unknown) {
+      if (activeRef.current !== controller) return;
+      setHistoryError(
+        failure instanceof ChatError ? failure.message : '无法读取历史对话。'
+      );
+    } finally {
+      finish(controller);
+    }
+  }
+
+  async function saveGuest() {
+    if (!guest || session.id || !session.turns.length || activeRef.current)
+      return;
+    const controller = start('history');
+    try {
+      const id = await guestConversations.save(session.turns);
+      if (activeRef.current !== controller) return;
+      setSession({ ...session, id });
+      setHistoryRevision((value) => value + 1);
+    } catch {
+      if (activeRef.current === controller)
+        setHistoryError('无法保存在此浏览器，当前对话仍可继续。');
+    } finally {
+      finish(controller);
+    }
+  }
+
+  async function removeHistory(id?: string) {
+    if (activeRef.current || (ownerToken && !id)) return;
+    const controller = start('history');
+    try {
+      if (ownerToken && id)
+        await ownerConversations.remove(ownerToken, id, controller.signal);
+      else if (id) await guestConversations.remove(id);
+      else await guestConversations.clear();
+      if (activeRef.current !== controller) return;
+      if (session.id && (!id || session.id === id)) clear();
+      else setHistoryRevision((value) => value + 1);
+    } catch (failure: unknown) {
+      if (activeRef.current === controller)
+        setHistoryError(
+          failure instanceof ChatError
+            ? failure.message
+            : '删除对话失败，请重试。'
+        );
+    } finally {
+      finish(controller);
+    }
   }
 
   async function send(context?: RunningAdviceContext, question = draft) {
@@ -58,37 +166,70 @@ export function useRunAgentChat(accessToken?: string, publicApi = false) {
       setError(new ChatError('input').message);
       return;
     }
-    const controller = new AbortController();
-    activeRef.current = controller;
-    setPending(true);
+
+    const create = session.id === undefined;
+    const key = JSON.stringify({ message, context, sessionId: session.id });
+    const retry = retryRef.current?.key === key ? retryRef.current : null;
+    const id = session.id ?? retry?.id ?? crypto.randomUUID();
+    const turnId = retry?.turnId ?? crypto.randomUUID();
+    retryRef.current = { id, key, turnId };
+    const controller = start('send');
+    setUnsent({ id: turnId, question: message });
     setError(null);
-    setMessages((previous) => {
-      const last = previous.at(-1);
-      if (last?.role === 'user' && last.content === message) return previous;
-      return [
-        ...previous,
-        { id: crypto.randomUUID(), role: 'user', content: message },
-      ];
-    });
     try {
-      const response = await requestChat(
-        { message, context },
-        controller.signal,
-        undefined,
-        accessToken,
-        publicApi
-      );
-      if (activeRef.current !== controller) return;
-      setMessages((previous) => [
-        ...previous,
-        {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          content: response.content,
+      let turn: ChatTurn;
+      if (ownerToken) {
+        turn = await ownerConversations.send(
+          ownerToken,
+          id,
+          { message, context, clientTurnId: turnId, create },
+          controller.signal
+        );
+      } else {
+        const response = await requestChat(
+          {
+            message,
+            context,
+            history: guest ? recentHistory(session.turns) : undefined,
+          },
+          controller.signal,
+          undefined,
+          accessToken,
+          publicApi
+        );
+        turn = {
+          id: turnId,
+          question: message,
+          answer: response.content,
           evidence: response.evidence,
-        },
-      ]);
+        };
+      }
+      if (activeRef.current !== controller) return;
+
+      let savedId = ownerToken ? id : session.id;
+      if (guest && savedId) {
+        try {
+          const saved = await guestConversations.append(
+            savedId,
+            turn,
+            session.turns.at(-1)?.id
+          );
+          if (activeRef.current !== controller) return;
+          if (!saved) {
+            savedId = undefined;
+            setHistoryError('原记录已清除或更新，本次回答暂留在当前对话。');
+          }
+        } catch {
+          if (activeRef.current !== controller) return;
+          savedId = undefined;
+          setHistoryError('本次回答无法写入浏览器历史，仍可在当前对话查看。');
+        }
+      }
+      retryRef.current = null;
+      setSession({ id: savedId, turns: [...session.turns, turn] });
+      setUnsent(null);
       setDraft('');
+      if (savedId) setHistoryRevision((value) => value + 1);
     } catch (failure: unknown) {
       if (activeRef.current !== controller) return;
       if (failure instanceof ChatError && failure.kind === 'cancelled') return;
@@ -96,12 +237,54 @@ export function useRunAgentChat(accessToken?: string, publicApi = false) {
         failure instanceof ChatError ? failure.message : '发送失败，请重试。'
       );
     } finally {
-      if (activeRef.current === controller) {
-        activeRef.current = null;
-        setPending(false);
-      }
+      finish(controller);
     }
   }
 
-  return { messages, draft, setDraft, pending, error, send, cancel, clear };
+  const messages = useMemo(() => {
+    const messages = session.turns.flatMap((turn) => [
+      {
+        id: turn.id + '-user',
+        role: 'user' as const,
+        content: turn.question,
+        evidence: undefined,
+      },
+      {
+        id: turn.id + '-answer',
+        role: 'assistant' as const,
+        content: turn.answer,
+        evidence: turn.evidence,
+      },
+    ]);
+    if (unsent)
+      messages.push({
+        id: unsent.id + '-user',
+        role: 'user',
+        content: unsent.question,
+        evidence: undefined,
+      });
+
+    return messages;
+  }, [session.turns, unsent]);
+
+  return {
+    messages,
+    draft,
+    setDraft,
+    error,
+    send,
+    cancel,
+    clear,
+    pending: operation === 'send',
+    historyBusy: operation === 'history',
+    sessionId: session.id,
+    historyRevision,
+    historyError,
+    openHistory,
+    removeHistory,
+    saveGuest,
+    guest,
+    owner: Boolean(ownerToken),
+    hasCompletedTurn: session.turns.length > 0,
+  };
 }
