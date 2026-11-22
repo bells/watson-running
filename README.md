@@ -1,59 +1,40 @@
 # Watson Running
 
-Personal Running Platform
+[English](README-EN.md) · [线上站点](https://run.watsonzhu.cn/) · [RunAgent](https://github.com/bells/run-agent) · [Running MCP Server](https://github.com/bells/running-mcp-server)
 
-[简体中文](README-CN.md) · [Live site](https://run.watsonzhu.cn/) · [RunAgent](https://github.com/bells/run-agent)
+Watson Running 是 Watson 的个人运动主页。它把运动平台或 GPX、TCX、FIT 文件中的记录整理成可浏览的地图、跑步统计和活动历史。Classic 主题还接入了独立的 RunAgent，提供跑步问答、训练查询和单次跑步复盘。
 
-Watson Running is Watson's personal running-data platform. It turns data from sports platforms and GPX/TCX/FIT files into a static React experience with maps, charts, statistics, streaks, and activity history.
+## 页面与功能
 
-The project became independent at [`v3.0-upstream-baseline`](https://github.com/bells/watson-running/tree/v3.0-upstream-baseline). It was originally based on [`yihong0618/running_page`](https://github.com/yihong0618/running_page); the original project, contributors, Git history, MIT License, and attribution remain part of this repository.
+| 入口 | 功能 |
+| --- | --- |
+| 首页 `/` | 筛选活动，在轨迹地图和活动列表之间联动 |
+| 汇总 `/summary` | 查看跑量、趋势、个人最佳、连续运动周数及地区分布 |
+| 活动详情 `/activity/:runId` | 查看单次活动。符合条件的跑步可通过 RunAgent 生成或回看复盘 |
+| Classic 跑步助手 | 查询跑步知识、城市天气、训练统计、赛事日历和已核验成绩。开放范围由前后端配置确定 |
+| 本地 Textual TUI | 用终端浏览已生成的活动数据和轨迹，入口见 [Python 指南](run_page/AGENTS.md) |
 
-## Current capabilities
+当前站点配置使用 Classic。仓库同时内置单页 Dashboard 主题，两套主题共享配置与静态活动数据。主题、语言和展示参数见 [config.yml](config.yml) 和 [主题开发说明](docs/theme-system.md)。
 
-- Running dashboard and activity history
-- Route maps and geographic statistics
-- Running statistics, charts, personal bests, and week streaks
-- Classic and Dashboard themes
-- Multi-sport data import and synchronization through the existing Python pipeline
-- Static deployment to GitHub Pages, Vercel, or a conventional web server
-- Textual TUI for browsing local activity data
+## 架构与数据边界
 
-The production site currently uses the Classic theme. Features listed under the roadmap are plans, not shipped capabilities.
-
-## Architecture
-
-```text
-Sports platforms / GPX / TCX / FIT
-        -> Python sync and normalization
-        -> SQLite and generated track assets
-        -> activities.json and SVG assets
-        -> React / TypeScript / Vite
-        -> static deployment
+```mermaid
+flowchart TB
+    sources["运动平台 / GPX / TCX / FIT"] --> privateData["Python 同步 · 仓库外私有 SQLite 与原始轨迹"]
+    privateData --> assets["生成与隐私过滤 · 公开活动 JSON 与 SVG"]
+    assets --> browser["React / TypeScript / Vite · Classic 与 Dashboard"]
+    browser -.->|Classic 同源 v1 请求| agent["Vercel 转发至 RunAgent"]
+    agent -->|训练统计| mcp["Running MCP Server"]
 ```
 
-This repository has no runtime application backend. Activity data is generated before the frontend build and shipped as static assets.
+- **展示数据**随前端构建发布。地图、列表和汇总直接读取静态活动资产。更新源数据后需要重新生成和构建。原始数据库和轨迹放在仓库外的 `RUNNING_DATA_DIR`。[私有数据与发布边界](docs/private-running-data.md)
+- **助手请求**由 Classic 通过同源路由发往 RunAgent。访客训练统计使用已发布活动的独立快照，站主令牌可查询私有快照。复盘使用从已发布活动提取的数值证据，访客入口受活动 ID 白名单控制。[前后端集成说明](docs/run-agent-integration.md)
+- **会话历史**启用后，访客的成功问答自动保存在当前浏览器的 IndexedDB，可在首轮选择临时对话。站主会话写入 RunAgent 的 SQLite，可用站主令牌跨设备继续。令牌保留在页面内存。
+- **天气城市**可由同源 `/api/visitor-city` 给出 IP 建议，也可手动填写或使用浏览器定位修正。提交天气请求时，RunAgent 收到的是城市和相关时间参数。
 
-The future AI boundary is intentionally a separate service:
+## 本地开发
 
-```text
-watson-running
-React / TypeScript / maps / charts / RunAgent UI
-        |
-        | REST / SSE
-        v
-run-agent
-Java 21 / Spring Boot / Spring AI / agents / memory / RAG / MCP
-```
-
-See [RunAgent integration boundary](docs/run-agent-integration.md) for the planned responsibilities and constraints.
-
-## Local development
-
-Requirements:
-
-- Node.js 24
-- pnpm 12.6.0 through Corepack
-- Python 3.12 or newer for the declared Python package and CI path
+前端使用 Node.js 24 与 pnpm 12.6.0，数据工具使用 Python 3.12 或更高版本。仅运行前端时可直接使用仓库提供的展示资产。
 
 ```bash
 corepack enable
@@ -61,9 +42,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open <http://localhost:5173/>.
-
-Non-mutating frontend verification:
+打开 <http://localhost:5173/>。要试用本地问答，先在 `localhost:8080` 启动 RunAgent，Vite 会将开发入口 `POST /api/chat` 转发过去。可用 `RUN_AGENT_PROXY_TARGET` 覆盖目标地址。模型配置和密钥由 RunAgent 管理。
 
 ```bash
 pnpm run check
@@ -72,66 +51,16 @@ pnpm exec eslint src --ext .ts,.tsx
 pnpm run build
 ```
 
-Python verification:
+助手与数据契约可以用 `pnpm test:chat`、`pnpm test:training` 和 `pnpm test:contracts` 检查。历史与定位的 Chromium 回归入口见 [集成与验证说明](docs/run-agent-integration.md)。Python 环境和验证命令见 [贡献流程](CONTRIBUTING.md)。`pnpm run lint` 和 `pnpm run ci` 会修改文件。
 
-```bash
-python3 -m compileall run_page
-black . --check
-ruff check .
-```
+## 发布
 
-`pnpm run lint` and `pnpm run ci` modify files. Review the working tree before using them. Data synchronization and regeneration commands can modify the database, tracks, JSON, and SVG assets; do not run them as ordinary build checks.
+- 生产站点使用 Vercel。[vercel.json](vercel.json) 配置 SPA 回退及聊天、训练统计、会话与复盘的同源转发。公开助手和历史功能通过 `VITE_RUN_AGENT_*` 构建参数启用，并依赖匹配的 RunAgent 服务端开关。
+- GitHub Pages 可通过 [Pages 工作流](.github/workflows/gh-pages.yml) 发布静态站点，Nginx 部署可参考 [Dockerfile](Dockerfile) 和 [nginx.conf](nginx.conf)。项目子路径由 `PATH_PREFIX` 控制，自定义域名根路径使用 `/`。
+- [旧数据同步工作流](.github/workflows/run_data_sync.yml) 处于暂停状态。公开仓库发布审核后的活动 JSON 与 SVG，原始数据和平台凭据由私有数据流程管理。客户端 Mapbox token 使用受 URL 或域名限制的公开 token。[仓库与运维说明](docs/repository-independence.md)
 
-## Configuration and themes
+## 项目来源与许可
 
-Personal settings live in [`config.yml`](config.yml). The current site uses `theme_preset: classic`; `dashboard` is also built in.
+项目最初基于 [`yihong0618/running_page`](https://github.com/yihong0618/running_page)，曾在 [`bells/running_page`](https://github.com/bells/running_page) 维护，从 [`v3.0-upstream-baseline`](https://github.com/bells/watson-running/tree/v3.0-upstream-baseline) 开始独立演进。原始使用指南可在基线查看。[中文指南](https://github.com/bells/watson-running/blob/v3.0-upstream-baseline/README-CN.md) · [英文指南](https://github.com/bells/watson-running/blob/v3.0-upstream-baseline/README.md)
 
-Mapbox tokens included in client builds must be public tokens restricted by URL or domain. Never commit platform passwords, refresh tokens, Garmin secret strings, or private API credentials.
-
-## Deployment
-
-The production URL remains <https://run.watsonzhu.cn/>.
-
-- GitHub Pages is built by [`.github/workflows/gh-pages.yml`](.github/workflows/gh-pages.yml).
-- The former [data-sync workflow](.github/workflows/run_data_sync.yml) is paused while private ingestion and publishing are separated.
-- Repository Secrets are not transferred when Git history is pushed to another repository.
-- `PATH_PREFIX` can be supplied as a GitHub repository variable. Use `/watson-running` for the GitHub project URL and `/` after the custom domain is attached.
-
-The source database and original GPX tracks now live in a private directory outside this public checkout. See [Private running history](docs/private-running-data.md) for the data boundary. The old `Run Data Sync` workflow is paused; it did not download JoyRun activities.
-
-See [repository independence and operations](docs/repository-independence.md) for remote roles, branch policy, deployment migration, and required Secret names.
-
-## Roadmap
-
-| Area                                                                   | Status      |
-| ---------------------------------------------------------------------- | ----------- |
-| Personal running dashboard, maps, statistics, week streak, and history | Available   |
-| Stable `watson-running` repository and deployment migration            | In progress |
-| RunAgent v0.1 UI integration over REST / SSE                           | Planned     |
-| Natural-language running-data queries                                  | Planned     |
-| AI running analysis and training insights                              | Planned     |
-| Runner profile and durable agent memory                                | Planned     |
-| Tool calling, RAG, MCP, and evaluation                                 | Planned     |
-
-The Java service remains in [`bells/run-agent`](https://github.com/bells/run-agent). It will not be merged into this frontend and data-pipeline repository.
-
-## Repository history
-
-- Current repository: [`bells/watson-running`](https://github.com/bells/watson-running)
-- Historical repository from the pre-independence maintenance period: [`bells/running_page`](https://github.com/bells/running_page)
-- Original project: [`yihong0618/running_page`](https://github.com/yihong0618/running_page)
-- Independence baseline: [`v3.0-upstream-baseline`](https://github.com/bells/watson-running/tree/v3.0-upstream-baseline)
-- Original English usage guide at the baseline: [README.md](https://github.com/bells/watson-running/blob/v3.0-upstream-baseline/README.md)
-- Original Chinese usage guide at the baseline: [README-CN.md](https://github.com/bells/watson-running/blob/v3.0-upstream-baseline/README-CN.md)
-
-The `upstream` Git remote is reference-only. Do not merge `upstream/master` directly without an explicit, reviewed change.
-
-## Acknowledgements
-
-This project was originally based on [`yihong0618/running_page`](https://github.com/yihong0618/running_page).
-
-Thanks to Yi Hong and all original and subsequent contributors for the data pipeline, visualization work, integrations, documentation, and community that made this project possible.
-
-## License
-
-This repository retains the original [MIT License](LICENSE) and copyright notice. Git history records both the original work and Watson's later changes.
+感谢 Yi Hong 与历代贡献者的工作。仓库保留 Git 历史、原始版权声明和 [MIT License](LICENSE)。
