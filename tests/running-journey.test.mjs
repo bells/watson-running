@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { tsModule } from './ts-loader.mjs';
 
-const { runningJourney } = await import(
+const { runningJourney, sortJourneyRegions } = await import(
   tsModule(new URL('../src/core/runningJourney.ts', import.meta.url))
 );
 
@@ -63,6 +63,37 @@ test('Journey does not unlock an additional province found only in route geograp
     progress.rows.map(({ id }) => id),
     ['CHN:province:440000']
   );
+});
+
+test('sorting by run count or distance uses the requested direction without changing the source rows', () => {
+  const { rows } = runningJourney(
+    [
+      run('广东', { distance: 3000 }),
+      run('广东', { distance: 2000 }),
+      run('北京', { distance: 12000 }),
+      run('江西', { distance: 3000 }),
+    ],
+    'china'
+  );
+  const regionCodes = (entries) => entries.map(({ id }) => id.slice(-6));
+
+  assert.deepEqual(
+    regionCodes(sortJourneyRegions(rows, 'activityCount', 'descending')),
+    ['440000', '110000', '360000']
+  );
+  assert.deepEqual(
+    regionCodes(sortJourneyRegions(rows, 'activityCount', 'ascending')),
+    ['110000', '360000', '440000']
+  );
+  assert.deepEqual(
+    regionCodes(sortJourneyRegions(rows, 'distanceM', 'ascending')),
+    ['360000', '440000', '110000']
+  );
+  assert.deepEqual(
+    regionCodes(sortJourneyRegions(rows, 'distanceM', 'descending')),
+    ['110000', '440000', '360000']
+  );
+  assert.deepEqual(regionCodes(rows), ['110000', '440000', '360000']);
 });
 
 test('the GitHub Pages fallback retains world scope and fragment under either base', () => {

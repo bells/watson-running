@@ -1,11 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { formatDistanceMeters } from '@core/activityDisplay';
 import { getActivityData } from '@core/hooks/useActivities';
 import { useLocale } from '@core/hooks/useLocale';
 import {
   runningJourney,
   runningJourneyPath,
+  sortJourneyRegions,
   type JourneyScope,
+  type JourneySortDirection,
+  type JourneySortMetric,
 } from '@core/runningJourney';
 import { JourneyMap } from './JourneyMap';
 import { journeyRegionName } from './regionNames';
@@ -20,10 +24,20 @@ const scopes = [
   },
 ] as const;
 
+const metricColumns = [
+  { metric: 'activityCount', label: 'journeyCountColumn' },
+  { metric: 'distanceM', label: 'journeyDistanceColumn' },
+] as const;
+
 function JourneyView({ scope }: { scope: JourneyScope }) {
   const activities = getActivityData();
   const { locale, t } = useLocale();
   const [selected, setSelected] = useState<string | null>(null);
+  const [sort, setSort] = useState<{
+    metric: JourneySortMetric;
+    direction: JourneySortDirection;
+  }>({ metric: 'distanceM', direction: 'descending' });
+  const scrollRef = useRef<HTMLDivElement>(null);
   const { rows, total } = useMemo(
     () => runningJourney(activities, scope),
     [activities, scope]
@@ -32,9 +46,46 @@ function JourneyView({ scope }: { scope: JourneyScope }) {
     () => new Set(rows.map((region) => region.id)),
     [rows]
   );
+  const sortedRows = useMemo(
+    () => sortJourneyRegions(rows, sort.metric, sort.direction),
+    [rows, sort]
+  );
 
   function selectRegion(id: string) {
     setSelected((current) => (current === id ? null : id));
+  }
+
+  function sortBy(metric: JourneySortMetric) {
+    setSort((current) => ({
+      metric,
+      direction:
+        current.metric === metric && current.direction === 'descending'
+          ? 'ascending'
+          : 'descending',
+    }));
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }
+
+  function locateRegion(id: string) {
+    setSelected(id);
+    const scroll = scrollRef.current;
+    const row = scroll?.querySelector<HTMLTableRowElement>(
+      `[data-region-id="${CSS.escape(id)}"]`
+    );
+    if (!scroll || !row) return;
+
+    const listBounds = scroll.getBoundingClientRect();
+    const rowBounds = row.getBoundingClientRect();
+    const headerHeight =
+      row.closest('table')?.tHead?.getBoundingClientRect().height ?? 0;
+    const above = rowBounds.top - listBounds.top - headerHeight;
+    const below = rowBounds.bottom - listBounds.bottom;
+    scroll.scrollTop += above < 0 ? above : Math.max(0, below);
+
+    // A stacked list may itself be below the viewport after the row is revealed.
+    const visibleRow = row.getBoundingClientRect();
+    if (visibleRow.top < 0 || visibleRow.bottom > window.innerHeight)
+      row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   return (
@@ -43,7 +94,7 @@ function JourneyView({ scope }: { scope: JourneyScope }) {
         scope={scope}
         visited={visited}
         selected={selected}
-        onSelect={selectRegion}
+        onSelect={locateRegion}
       />
       <aside className={styles.progress}>
         <p className={styles.count}>
@@ -63,22 +114,62 @@ function JourneyView({ scope }: { scope: JourneyScope }) {
           {rows.length === 0 ? (
             <p className={styles.empty}>{t('journeyEmpty')}</p>
           ) : (
-            <ul className={styles.regionList}>
-              {rows.map(({ id, name, activityCount }) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    aria-pressed={selected === id}
-                    onClick={() => selectRegion(id)}
-                  >
-                    <span>{journeyRegionName(locale, id, name)}</span>
-                    <span className={styles.activityCount}>
-                      {activityCount.toLocaleString(locale)} {t('runs')}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div ref={scrollRef} className={styles.tableScroll}>
+              <table
+                className={styles.regionTable}
+                aria-labelledby="journey-regions-heading"
+              >
+                <thead>
+                  <tr>
+                    <th scope="col">{t('journeyRegionColumn')}</th>
+                    {metricColumns.map(({ metric, label }) => {
+                      const direction =
+                        metric === sort.metric ? sort.direction : undefined;
+                      return (
+                        <th
+                          key={metric}
+                          scope="col"
+                          className={styles[metric]}
+                          aria-sort={direction}
+                        >
+                          <button type="button" onClick={() => sortBy(metric)}>
+                            {t(label)}
+                            <span aria-hidden="true">
+                              {direction === 'ascending'
+                                ? '↑'
+                                : direction === 'descending'
+                                  ? '↓'
+                                  : '↕'}
+                            </span>
+                          </button>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedRows.map(({ id, name, activityCount, distanceM }) => (
+                    <tr
+                      key={id}
+                      className={styles.regionRow}
+                      data-region-id={id}
+                    >
+                      <th scope="row">
+                        <button
+                          type="button"
+                          aria-pressed={selected === id}
+                          onClick={() => selectRegion(id)}
+                        >
+                          {journeyRegionName(locale, id, name)}
+                        </button>
+                      </th>
+                      <td>{activityCount.toLocaleString(locale)}</td>
+                      <td>{formatDistanceMeters(distanceM)} km</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </aside>

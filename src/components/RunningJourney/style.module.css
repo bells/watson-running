@@ -87,7 +87,7 @@
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(200px, 260px);
+  grid-template-columns: minmax(0, 1fr) minmax(252px, 320px);
   align-items: start;
   gap: clamp(20px, 4vw, 48px);
   padding-top: 24px;
@@ -96,6 +96,7 @@
 .map {
   display: grid;
   place-items: center;
+  width: 100%;
   min-width: 0;
   max-height: min(640px, 62dvh);
   margin: 0;
@@ -147,7 +148,10 @@
 }
 
 .progress {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
 .count {
@@ -173,6 +177,9 @@
 }
 
 .regions {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   margin-top: 26px;
 }
 
@@ -182,34 +189,129 @@
   font-weight: 600;
 }
 
-.regionList button {
-  display: flex;
+.tableScroll {
+  min-height: 0;
+  max-block-size: min(23rem, 55dvh);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-block-start: 44px;
+}
+
+.regionTable {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.regionTable th,
+.regionTable td {
+  padding-inline: 6px;
+  border-bottom: 1px solid var(--running-border);
+}
+
+.regionTable thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--running-surface);
+  color: var(--running-muted);
+  font-size: 13px;
+}
+
+.regionTable th {
+  text-align: start;
+}
+
+.regionTable thead th[aria-sort] {
+  color: var(--running-accent);
+}
+
+.regionTable thead th:not(:first-child),
+.regionTable td {
+  text-align: end;
+}
+
+.activityCount {
+  width: 4.75rem;
+}
+
+.distanceM {
+  width: 6rem;
+}
+
+.regionTable thead button {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-end;
+  gap: 4px;
   width: 100%;
   min-height: 44px;
-  padding: 8px 6px;
-  border-top: 1px solid var(--running-border);
-  text-align: start;
-  font-size: 14px;
+  padding-inline: 2px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.regionList button:hover,
-.regionList button[aria-pressed='true'] {
+.regionTable thead button:hover {
+  color: var(--running-accent);
+}
+
+.regionRow {
+  position: relative;
+}
+
+.regionRow button {
+  width: 100%;
+  min-height: 44px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+  text-align: start;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.regionRow button::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.regionRow:hover,
+.regionRow:has(button[aria-pressed='true']) {
   color: var(--running-accent);
   background: var(--running-surface-raised);
 }
 
-.activityCount {
+.regionTable td {
   color: var(--running-muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  text-align: end;
+  white-space: nowrap;
 }
 
-@media (max-width: 700px) {
+@media (min-width: 761px) {
+  .map {
+    min-block-size: 218px;
+  }
+
+  .progress {
+    /* The map sizes the grid row. The list uses the remaining height. */
+    align-self: stretch;
+    contain: size;
+  }
+
+  .regions {
+    flex: 1;
+  }
+
+  .tableScroll {
+    max-block-size: none;
+    overscroll-behavior-y: contain;
+  }
+}
+
+@media (max-width: 760px) {
   .journey {
     width: calc(100% - 32px);
   }
