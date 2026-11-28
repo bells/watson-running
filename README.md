@@ -2,7 +2,7 @@
 
 [English](README-EN.md) · [线上站点](https://run.watsonzhu.cn/) · [RunAgent](https://github.com/bells/run-agent) · [Running MCP Server](https://github.com/bells/running-mcp-server)
 
-Watson Running 是 Watson 的个人运动主页。它把运动平台或 GPX、TCX、FIT 文件中的记录整理成可浏览的地图、跑步统计和活动历史。Classic 主题还接入了独立的 RunAgent，提供跑步问答、训练查询和单次跑步复盘。
+Watson Running 是 Watson 的个人运动主页。它把运动平台或 GPX、TCX、FIT 文件中的记录整理成可浏览的地图、跑步统计和活动历史。两套主题均可通过独立的 RunAgent 使用跑步问答和训练查询，Classic 还支持单次跑步复盘。
 
 ## 页面与功能
 
@@ -12,7 +12,7 @@ Watson Running 是 Watson 的个人运动主页。它把运动平台或 GPX、TC
 | 汇总 `/summary` | 查看跑量、趋势、个人最佳、连续运动周数及地区分布 |
 | 跑步之旅 `/journey` | 按历年公开记录的平台地点，查看跑过的中国省级行政区和世界各国 |
 | 活动详情 `/activity/:runId` | 查看单次活动。符合条件的跑步可通过 RunAgent 生成或回看复盘 |
-| Classic 跑步助手 | 查询跑步知识、城市天气、训练统计、赛事日历和已核验成绩。开放范围由前后端配置确定 |
+| AI 跑步助手（各页面右下角） | 查询跑步知识、城市天气、训练统计、赛事日历和已核验成绩。开放范围由前后端配置确定 |
 | 本地 Textual TUI | 用终端浏览已生成的活动数据和轨迹，入口见 [Python 指南](run_page/AGENTS.md) |
 
 当前站点配置使用 Classic。仓库同时内置单页 Dashboard 主题，两套主题共享配置与静态活动数据。主题、语言和展示参数见 [config.yml](config.yml) 和 [主题开发说明](docs/theme-system.md)。
@@ -24,12 +24,12 @@ flowchart TB
     sources["运动平台 / GPX / TCX / FIT"] --> privateData["Python 同步 · 仓库外私有 SQLite 与原始轨迹"]
     privateData --> assets["生成与隐私过滤 · 公开活动 JSON 与 SVG"]
     assets --> browser["React / TypeScript / Vite · Classic 与 Dashboard"]
-    browser -.->|Classic 同源 v1 请求| agent["Vercel 转发至 RunAgent"]
+    browser -.->|同源 v1 请求| agent["Vercel 转发至 RunAgent"]
     agent -->|训练统计| mcp["Running MCP Server"]
 ```
 
 - **展示数据**随前端构建发布。地图、列表和汇总直接读取静态活动资产。更新源数据后需要重新生成和构建。原始数据库和轨迹放在仓库外的 `RUNNING_DATA_DIR`。[私有数据与发布边界](docs/private-running-data.md)
-- **助手请求**由 Classic 通过同源路由发往 RunAgent。访客训练统计使用已发布活动的独立快照，站主令牌可查询私有快照。复盘使用从已发布活动提取的数值证据，访客入口受活动 ID 白名单控制。[前后端集成说明](docs/run-agent-integration.md)
+- **助手请求**通过同源路由发往 RunAgent。访客训练统计使用已发布活动的独立快照，站主令牌可查询私有快照。复盘使用从已发布活动提取的数值证据，访客入口受活动 ID 白名单控制。[前后端集成说明](docs/run-agent-integration.md)
 - **会话历史**启用后，访客的成功问答自动保存在当前浏览器的 IndexedDB，可在首轮选择临时对话。站主会话写入 RunAgent 的 SQLite，可用站主令牌跨设备继续。令牌保留在页面内存。
 - **天气城市**可由同源 `/api/visitor-city` 给出 IP 建议，也可手动填写或使用浏览器定位修正。提交天气请求时，RunAgent 收到的是城市和相关时间参数。
 

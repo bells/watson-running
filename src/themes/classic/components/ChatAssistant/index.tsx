@@ -13,7 +13,7 @@ import {
 } from '@core/services/runAgentChat';
 import styles from './style.module.css';
 import { StatusPanel } from '@core/components/StatusPanel';
-import { useRunAgentAccess } from '../../runAgentAccess';
+import { useRunAgentAccess } from '@core/runAgentAccess';
 import { runningAdviceContext } from '@core/services/runAgentEvidence';
 import {
   type RunningLocation,
@@ -36,12 +36,10 @@ export default function ChatAssistant({
   privateChat = false,
   privateTraining = false,
   publicApi = false,
-  trainingThrough,
 }: {
   privateChat?: boolean;
   privateTraining?: boolean;
   publicApi?: boolean;
-  trainingThrough?: string;
 }) {
   const { accessToken, tokenRevision, setAccessToken } = useRunAgentAccess();
   const [mode, setMode] = useState<'chat' | 'training'>('chat');
@@ -426,7 +424,6 @@ export default function ChatAssistant({
                       accessToken={versionedToken}
                       authorizedToSend={canSend}
                       publicApi={publicApi}
-                      trainingThrough={trainingThrough}
                       location={location}
                       onLocationChange={changeLocation}
                       deviceCity={publicApi ? deviceCity : undefined}

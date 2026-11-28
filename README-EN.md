@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [Live site](https://run.watsonzhu.cn/) · [RunAgent](https://github.com/bells/run-agent) · [Running MCP Server](https://github.com/bells/running-mcp-server)
 
-Watson Running is Watson's personal activity site. It turns records from sports platforms and GPX, TCX, and FIT files into browsable maps, running statistics, and activity history. The Classic theme also connects to RunAgent for running Q&A, training statistics, and individual run reviews.
+Watson Running is Watson's personal activity site. It turns records from sports platforms and GPX, TCX, and FIT files into browsable maps, running statistics, and activity history. Both themes connect to RunAgent for running Q&A and training statistics. Classic also supports individual run reviews.
 
 ## Pages and features
 
@@ -12,7 +12,7 @@ Watson Running is Watson's personal activity site. It turns records from sports 
 | Summary `/summary` | View mileage, trends, personal bests, weekly streaks, and regional statistics |
 | Running Journey `/journey` | Explore the Chinese provincial-level regions and countries represented in published runs |
 | Activity `/activity/:runId` | View an individual activity and generate or reopen a RunAgent review for eligible runs |
-| Classic running assistant | Ask about running knowledge, city weather, training statistics, race calendars, and verified results. Feature access depends on both frontend and backend configuration |
+| AI running assistant (bottom right of every page) | Ask about running knowledge, city weather, training statistics, race calendars, and verified results. Feature access depends on both frontend and backend configuration |
 | Local Textual TUI | Browse generated activities and tracks in the terminal. See the [Python guide](run_page/AGENTS.md) |
 
 The site is configured to use Classic. A single-page Dashboard theme is also built in. Both themes share configuration and static activity data. See [config.yml](config.yml) and the [theme guide](docs/theme-system.md) for theme, language, and display settings.
@@ -24,12 +24,12 @@ flowchart TB
     sources["Sports platforms / GPX / TCX / FIT"] --> privateData["Python sync · private SQLite and raw tracks outside Git"]
     privateData --> assets["Generation and privacy filtering · published activity JSON and SVG"]
     assets --> browser["React / TypeScript / Vite · Classic and Dashboard"]
-    browser -.->|Classic same-origin v1 requests| agent["Vercel rewrites to RunAgent"]
+    browser -.->|Same-origin v1 requests| agent["Vercel rewrites to RunAgent"]
     agent -->|training statistics| mcp["Running MCP Server"]
 ```
 
 - **Activity pages** load static assets bundled with the frontend. Source data changes require regeneration and a new build. The original database and tracks live outside the repository under `RUNNING_DATA_DIR`. [Private data and publishing](docs/private-running-data.md)
-- **Assistant requests** go from Classic to RunAgent through same-origin routes. Visitor statistics use a separate snapshot derived from published activities. The owner token grants access to the private snapshot. Reviews use numeric evidence derived from published activities, and visitor reviews are limited to allowlisted activity IDs. [Integration guide](docs/run-agent-integration.md)
+- **Assistant requests** go to RunAgent through same-origin routes. Visitor statistics use a separate snapshot derived from published activities. The owner token grants access to the private snapshot. Reviews use numeric evidence derived from published activities, and visitor reviews are limited to allowlisted activity IDs. [Integration guide](docs/run-agent-integration.md)
 - **Conversation history** automatically saves successful guest turns in the current browser's IndexedDB when enabled. Guests can choose a temporary conversation before the first reply. Owner conversations are stored in RunAgent's SQLite and can resume on another device with the owner token. The token stays in page memory.
 - **Weather city** can be suggested by the same-origin `/api/visitor-city` endpoint using IP geolocation. Visitors can edit it manually or use browser geolocation to refine it. RunAgent receives the city and relevant time parameters when the weather request is submitted.
 

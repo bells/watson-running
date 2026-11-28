@@ -1,8 +1,7 @@
 import { isRunReviewEligible } from '@core/runReviewEligibility';
+import { publicRunAgentEnabled } from '@core/runAgentConfig';
 
 export const RUN_REVIEW_ANCHOR = 'run-review';
-export const publicRunAgentEnabled =
-  import.meta.env.VITE_RUN_AGENT_PUBLIC_API === 'true';
 const privateReviewEnabled =
   import.meta.env.VITE_RUN_AGENT_RUN_REVIEW === 'true';
 const publicReviewIds = new Set(

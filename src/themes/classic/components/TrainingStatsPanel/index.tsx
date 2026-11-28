@@ -1,8 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import { formatDuration } from '@core/activityDetail';
-import { formatPaceFromElapsed, MISSING_VALUE } from '@core/activityDisplay';
+import {
+  compareActivitiesNewest,
+  formatPaceFromElapsed,
+  MISSING_VALUE,
+} from '@core/activityDisplay';
 import { StatusPanel } from '@core/components/StatusPanel';
+import { loadActivityData } from '@core/hooks/useActivities';
 import { useTrainingStats } from '@core/hooks/useTrainingStats';
+import { publicRunAgentEnabled } from '@core/runAgentConfig';
 import {
   isValidTrainingRange,
   recentTrainingRange,
@@ -18,6 +24,17 @@ import {
 } from '../RunningAdvice';
 import type { DeviceCityControl } from '../RunningAdvice/useDeviceCity';
 import styles from './style.module.css';
+
+const publishedTrainingThrough = publicRunAgentEnabled
+  ? loadActivityData().then(
+      (activities) =>
+        activities
+          .filter((activity) => activity.type === 'Run')
+          .sort(compareActivitiesNewest)[0]
+          ?.start_date_local.slice(0, 10),
+      () => undefined
+    )
+  : null;
 
 const distances: Record<TrainingDistance, string> = {
   FIVE_K: '5 公里',
@@ -114,7 +131,6 @@ export default function TrainingStatsPanel({
   accessToken,
   authorizedToSend,
   publicApi,
-  trainingThrough,
   location,
   onLocationChange,
   deviceCity,
@@ -122,16 +138,16 @@ export default function TrainingStatsPanel({
   accessToken: string | undefined;
   authorizedToSend: boolean;
   publicApi: boolean;
-  trainingThrough?: string;
   location: RunningLocation;
   onLocationChange: (_location: RunningLocation) => void;
   deviceCity?: DeviceCityControl;
 }) {
+  const trainingThrough =
+    publicApi && !accessToken && publishedTrainingThrough
+      ? use(publishedTrainingThrough)
+      : undefined;
   const snapshotEnd =
-    publicApi &&
-    !accessToken &&
-    trainingThrough &&
-    isValidTrainingRange(trainingThrough, trainingThrough)
+    trainingThrough && isValidTrainingRange(trainingThrough, trainingThrough)
       ? new Date(`${trainingThrough}T12:00:00`)
       : undefined;
   const [range, setRange] = useState(() => recentTrainingRange(7, snapshotEnd));

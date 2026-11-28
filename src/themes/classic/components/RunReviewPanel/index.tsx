@@ -12,7 +12,7 @@ import {
   canReviewRunPublicly,
   RUN_REVIEW_ANCHOR,
 } from '../../runReviewRoutes';
-import { useRunAgentAccess } from '../../runAgentAccess';
+import { useRunAgentAccess } from '@core/runAgentAccess';
 import {
   emptyRunningLocation,
   RunningEvidenceDetails,

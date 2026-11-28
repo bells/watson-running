@@ -1,8 +1,8 @@
 # RunAgent integration boundary
 
-## Classic public experience
+## Public experience
 
-Set `VITE_RUN_AGENT_PUBLIC_API=true` after RunAgent enables public access to the existing v1 routes. Visitors can open the Classic assistant and run book or weather examples, query training statistics for published runs, and use the curated public review entry without signing in. The owner can still enter a token through **站主访问**.
+Set `VITE_RUN_AGENT_PUBLIC_API=true` after RunAgent enables public access to the existing v1 routes. Visitors can open the assistant from any Classic or Dashboard page, run book or weather examples, and query training statistics for published runs. Classic also offers curated public run reviews. The owner can enter a token through **站主访问**. The assistant keeps its draft and active conversation during in-app navigation.
 
 Set `VITE_RUN_AGENT_PUBLIC_REVIEW_IDS` to the comma-separated activity IDs configured in RunAgent's public review allowlist. Classic links only to matching eligible activities from the site's published snapshot. If those IDs or the published snapshot change, rebuild the frontend after coordinating the backend allowlist.
 
@@ -14,7 +14,7 @@ The IP suggestion displays a Chinese city name when it matches the project regio
 
 ## Private assistant
 
-`VITE_RUN_AGENT_PRIVATE_CHAT=true` enables the Classic assistant for a private Vercel deployment. With the history flag off, general chat sends the current question to same-origin `POST /api/v1/chat` with a bearer token. Vercel forwards the exact route to RunAgent. The token and transcript live in page memory.
+`VITE_RUN_AGENT_PRIVATE_CHAT=true` enables the assistant for a private Vercel deployment. With the history flag off, general chat sends the current question to same-origin `POST /api/v1/chat` with a bearer token. Vercel forwards the exact route to RunAgent. The token and transcript live in page memory.
 
 The **我的训练** view also requires `VITE_RUN_AGENT_PRIVATE_TRAINING=true` at build time. It reuses the same in-memory token and uses a separate same-origin `POST /api/v1/training/stats` route. **日期汇总** supports the last 7 or 30 calendar days, including today in the browser's timezone, or a custom inclusive range up to 366 days. **个人最佳** queries an estimated whole-activity result for the selected distance. Results show the latest activity date in the snapshot when known. The view clears private results when closed, when returning to chat, or when the token changes. Training queries send only their dates or distance selector. RunAgent computes results from the private MCP data path without a model call.
 

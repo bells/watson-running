@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
-import { canReviewRun, publicRunAgentEnabled } from '../../runReviewRoutes';
-import { useRunAgentAccess } from '../../runAgentAccess';
+import { publicRunAgentEnabled } from '@core/runAgentConfig';
+import { useRunAgentAccess } from '@core/runAgentAccess';
+import { canReviewRun } from '../../runReviewRoutes';
 import type { Activity } from '../../utils/utils';
 import styles from './style.module.css';
 

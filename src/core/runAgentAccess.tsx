@@ -42,6 +42,7 @@ export function RunAgentAccessProvider({ children }: PropsWithChildren) {
 
 export function useRunAgentAccess(): RunAgentAccess {
   const access = use(RunAgentAccessContext);
-  if (!access) throw new Error('RunAgent access requires the Classic theme.');
+  if (!access)
+    throw new Error('RunAgent access requires RunAgentAccessProvider.');
   return access;
 }

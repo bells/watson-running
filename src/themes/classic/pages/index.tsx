@@ -14,7 +14,7 @@ import {
 } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { Helmet } from 'react-helmet-async';
-import Layout, { LayoutAssistant } from '../components/Layout';
+import Layout from '../components/Layout';
 import LocationStat from '../components/LocationStat';
 import DeferredRunMap from '../components/RunMap/DeferredRunMap';
 import RunTable from '../components/RunTable';
@@ -54,10 +54,10 @@ import { useTheme, useThemeChangeCounter } from '../hooks/useTheme';
 import {
   canReviewRun,
   canReviewRunPublicly,
-  publicRunAgentEnabled,
   RUN_REVIEW_ANCHOR,
 } from '../runReviewRoutes';
-import { useRunAgentAccess } from '../runAgentAccess';
+import { useRunAgentAccess } from '@core/runAgentAccess';
+import { publicRunAgentEnabled } from '@core/runAgentConfig';
 
 const HASH_RUN_CHANGE_EVENT = 'running-page-hash-run-change';
 
@@ -472,9 +472,6 @@ const Records = () => {
 
   return (
     <>
-      <LayoutAssistant
-        trainingThrough={latestRun?.start_date_local.slice(0, 10)}
-      />
       <Helmet>
         <html lang="en" data-theme={theme} />
       </Helmet>

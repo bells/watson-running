@@ -6,7 +6,6 @@ import Index from './pages/index';
 import { StatusPanel } from '@core/components/StatusPanel';
 import { runningJourneyPath } from '@core/runningJourney';
 import Header from './components/Header';
-import { RunAgentAccessProvider } from './runAgentAccess';
 import { runReviewEnabled } from './runReviewRoutes';
 
 const RunReviewSlot = lazy(() => import('./components/RunReviewPanel'));
@@ -52,26 +51,24 @@ export default function ClassicTheme() {
         <Suspense
           fallback={<StatusPanel kind="loading" title="正在加载运动记录…" />}
         >
-          <RunAgentAccessProvider>
-            <Routes>
-              <Route path="/" element={<Index />} />
-              <Route path="/summary" element={<Total />} />
-              <Route
-                path={runningJourneyPath}
-                element={
-                  <>
-                    <Header />
-                    <RunningJourneyPage />
-                  </>
-                }
-              />
-              <Route
-                path="/activity/:runId"
-                element={<ClassicActivityDetail />}
-              />
-              <Route path="*" element={<Index />} />
-            </Routes>
-          </RunAgentAccessProvider>
+          <Routes>
+            <Route path="/" element={<Index />} />
+            <Route path="/summary" element={<Total />} />
+            <Route
+              path={runningJourneyPath}
+              element={
+                <>
+                  <Header />
+                  <RunningJourneyPage />
+                </>
+              }
+            />
+            <Route
+              path="/activity/:runId"
+              element={<ClassicActivityDetail />}
+            />
+            <Route path="*" element={<Index />} />
+          </Routes>
         </Suspense>
       </BrowserRouter>
     </HelmetProvider>
