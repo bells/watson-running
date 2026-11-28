@@ -98,6 +98,9 @@ export function readRegionCatalog(value: unknown): RegionCatalog {
 }
 
 export const regionCatalog = readRegionCatalog(catalogDocument);
+export const chinaProvinceCount = regionCatalog.regions.filter(
+  (region) => region.level === 'province' && region.countryCode === 'CHN'
+).length;
 
 function candidates(
   catalog: RegionCatalog,

@@ -1,13 +1,7 @@
 .training {
   display: grid;
   align-content: start;
-  flex: 1;
-  min-height: 0;
   gap: 1rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 1rem 1.25rem 1.5rem;
-  scrollbar-gutter: stable;
 }
 
 .form,
@@ -126,9 +120,14 @@
   font-size: 0.8125rem;
 }
 
-@media (max-width: 600px) {
-  .training {
-    padding-inline: 1rem;
+@container assistant-panel (max-width: 430px) {
+  .dateRange,
+  .pbFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pbFields .query {
+    justify-self: start;
   }
 }
 .form .adviceToggle {

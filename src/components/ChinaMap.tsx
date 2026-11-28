@@ -4,7 +4,7 @@ import type { Activity, SportFilter } from '../types';
 import { useLocale } from '../hooks/useLocale';
 import { aggregateActivityRegions } from '@core/activityGeography';
 import type { GeographySource } from '@core/types';
-import { regionCatalog } from '@core/regionCatalog';
+import { chinaProvinceCount, regionCatalog } from '@core/regionCatalog';
 
 interface ChinaMapProps {
   activities: Activity[];
@@ -144,8 +144,7 @@ export function ChinaMap({
                 {visitedCount}
               </span>
               <span>
-                / {features.length || 35}{' '}
-                {locale === 'zh' ? '省份' : 'provinces'}
+                / {chinaProvinceCount} {locale === 'zh' ? '省份' : 'provinces'}
               </span>
             </>
           )}

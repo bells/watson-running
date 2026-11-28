@@ -413,23 +413,27 @@ export default function ChatAssistant({
           )}
           {showTraining ? (
             open && (
-              <Suspense
-                fallback={
-                  <StatusPanel kind="loading" title="正在加载训练统计…" />
-                }
-              >
-                {/* Invalidate prior results and pending requests when the credential changes. */}
-                <TrainingStatsPanel
-                  key={tokenRevision}
-                  accessToken={versionedToken}
-                  authorizedToSend={canSend}
-                  publicApi={publicApi}
-                  trainingThrough={trainingThrough}
-                  location={location}
-                  onLocationChange={changeLocation}
-                  deviceCity={publicApi ? deviceCity : undefined}
-                />
-              </Suspense>
+              <div className={styles.trainingArea}>
+                <div className={styles.trainingContent}>
+                  <Suspense
+                    fallback={
+                      <StatusPanel kind="loading" title="正在加载训练统计…" />
+                    }
+                  >
+                    {/* Invalidate prior results and pending requests when the credential changes. */}
+                    <TrainingStatsPanel
+                      key={tokenRevision}
+                      accessToken={versionedToken}
+                      authorizedToSend={canSend}
+                      publicApi={publicApi}
+                      trainingThrough={trainingThrough}
+                      location={location}
+                      onLocationChange={changeLocation}
+                      deviceCity={publicApi ? deviceCity : undefined}
+                    />
+                  </Suspense>
+                </div>
+              </div>
             )
           ) : (
             <>

@@ -10,6 +10,7 @@ Watson Running is Watson's personal activity site. It turns records from sports 
 | --- | --- |
 | Home `/` | Filter activities and explore the linked route map and activity list |
 | Summary `/summary` | View mileage, trends, personal bests, weekly streaks, and regional statistics |
+| Running Journey `/journey` | Explore the Chinese provincial-level regions and countries represented in published runs |
 | Activity `/activity/:runId` | View an individual activity and generate or reopen a RunAgent review for eligible runs |
 | Classic running assistant | Ask about running knowledge, city weather, training statistics, race calendars, and verified results. Feature access depends on both frontend and backend configuration |
 | Local Textual TUI | Browse generated activities and tracks in the terminal. See the [Python guide](run_page/AGENTS.md) |

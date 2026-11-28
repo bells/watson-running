@@ -4,8 +4,10 @@ import {
   matchesActivityRegion,
 } from '@core/activityGeography';
 import type { GeographySource, RegionSelection } from '@core/types';
+import { runningJourneyPath } from '@core/runningJourney';
+import { BrowserRouter, useMatch, useNavigate } from 'react-router-dom';
 import './index.css';
-import { useMemo, useState } from 'react';
+import { lazy, useMemo, useState } from 'react';
 import type { Activity } from '@/types';
 import {
   useFilteredActivities,
@@ -26,8 +28,11 @@ import { ChinaMap } from '@/components/ChinaMap';
 import ActivityDetailPage from '@/components/ActivityDetailPage';
 
 type Page = 'home' | 'tracks';
+const RunningJourneyPage = lazy(() => import('@/components/RunningJourney'));
 
 function Dashboard() {
+  const journey = useMatch(runningJourneyPath);
+  const navigate = useNavigate();
   const activities = getActivityData() as Activity[];
   const { dark, toggle } = useTheme();
   const [filter] = useState('all' as const);
@@ -64,11 +69,16 @@ function Dashboard() {
         dark={dark}
         toggleTheme={toggle}
         activities={activities}
-        page={page}
-        onNavigate={setPage}
+        page={journey ? 'journey' : page}
+        onNavigate={(nextPage) => {
+          setPage(nextPage);
+          if (journey) void navigate('/');
+        }}
       />
 
-      {page === 'tracks' ? (
+      {journey ? (
+        <RunningJourneyPage />
+      ) : page === 'tracks' ? (
         <TracksPage
           activities={filtered}
           filter={filter}
@@ -165,4 +175,10 @@ function Dashboard() {
   );
 }
 
-export default Dashboard;
+export default function DashboardTheme() {
+  return (
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <Dashboard />
+    </BrowserRouter>
+  );
+}

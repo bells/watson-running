@@ -113,8 +113,21 @@ test('Classic private assistant queries training stats and still sends general c
         await launcher.click();
         const dialog = page.getByRole('dialog', { name: 'AI 跑步助手' });
         const accessToken = dialog.getByLabel('访问令牌');
+        if (surface === 'desktop')
+          await dialog.getByRole('button', { name: '最大化' }).click();
+        const composerBounds = await dialog.locator('textarea').boundingBox();
         await dialog.getByRole('button', { name: '我的训练' }).click();
         const summary = dialog.getByRole('button', { name: '查询汇总' });
+        const formBounds = await dialog
+          .locator('form')
+          .filter({ has: page.getByRole('button', { name: '查询汇总' }) })
+          .boundingBox();
+        assert.ok(composerBounds && formBounds);
+        assert.ok(
+          Math.abs(composerBounds.x - formBounds.x) <= 1 &&
+            Math.abs(composerBounds.width - formBounds.width) <= 1,
+          `Composer ${composerBounds.x}/${composerBounds.width}, form ${formBounds.x}/${formBounds.width}`
+        );
         assert.equal(await summary.isDisabled(), true);
         assert.equal(requests.length, 0);
         await dialog.getByRole('button', { name: '站主访问' }).click();
@@ -123,6 +136,11 @@ test('Classic private assistant queries training stats and still sends general c
         assert.equal(await accessToken.isVisible(), false);
         const startDate = dialog.getByLabel('开始日期');
         const endDate = dialog.getByLabel('结束日期');
+        if (surface === 'mobile') {
+          const start = await startDate.boundingBox();
+          const end = await endDate.boundingBox();
+          assert.ok(start && end && start.x === end.x && start.y < end.y);
+        }
         assert.equal(await startDate.inputValue(), '2026-11-13');
         assert.equal(await endDate.inputValue(), '2026-11-19');
 

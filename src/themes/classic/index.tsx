@@ -4,11 +4,14 @@ import { BrowserRouter, Routes, Route, useParams } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import Index from './pages/index';
 import { StatusPanel } from '@core/components/StatusPanel';
+import { runningJourneyPath } from '@core/runningJourney';
+import Header from './components/Header';
 import { RunAgentAccessProvider } from './runAgentAccess';
 import { runReviewEnabled } from './runReviewRoutes';
 
 const RunReviewSlot = lazy(() => import('./components/RunReviewPanel'));
 const Total = lazy(() => import('./pages/total'));
+const RunningJourneyPage = lazy(() => import('@/components/RunningJourney'));
 const ActivityDetailPage = lazy(
   () => import('@/components/ActivityDetailPage')
 );
@@ -53,6 +56,15 @@ export default function ClassicTheme() {
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/summary" element={<Total />} />
+              <Route
+                path={runningJourneyPath}
+                element={
+                  <>
+                    <Header />
+                    <RunningJourneyPage />
+                  </>
+                }
+              />
               <Route
                 path="/activity/:runId"
                 element={<ClassicActivityDetail />}

@@ -1,11 +1,14 @@
-import { Link } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import getSiteMetadata from '@core/hooks/useSiteMetadata';
+import { useLocale } from '@core/hooks/useLocale';
+import { runningJourneyPath } from '@core/runningJourney';
 import { useTheme, Theme } from '../../hooks/useTheme';
 import styles from './style.module.css';
 
 const Header = () => {
   const { logo, navLinks } = getSiteMetadata();
+  const { t } = useLocale();
   const { theme, setTheme } = useTheme();
 
   const icons: Record<Theme, ReactElement> = {
@@ -53,35 +56,40 @@ const Header = () => {
 
   return (
     <>
-      <nav className="mx-auto mt-2 flex w-full max-w-screen-2xl items-center justify-between px-4 lg:px-16">
-        <div className="w-1/4">
-          <Link to="/" aria-label="返回跑步记录">
-            <picture>
-              <img className="h-16 w-16 rounded-full" alt="logo" src={logo} />
-            </picture>
-          </Link>
-        </div>
-        <div className="flex w-3/4 items-center justify-end text-right">
-          {navLinks.map((n) => (
-            <a
-              key={n.url}
-              href={n.url}
-              className="mr-3 py-3 text-sm lg:mr-4 lg:text-base"
-            >
-              {n.name}
-            </a>
-          ))}
-          <div className="ml-4 flex items-center space-x-2">
-            <button
-              type="button"
-              onClick={handleToggle}
-              className={`${styles.themeButton} ${styles.themeButtonActive}`}
-              aria-label={`Switch to ${nextTheme} theme`}
-              title={`Switch to ${nextTheme} theme`}
-            >
-              <div className={styles.iconWrapper}>{icons[theme]}</div>
-            </button>
-          </div>
+      <nav
+        className={`${styles.nav} mx-auto mt-2 max-w-screen-2xl px-4 lg:px-16`}
+        aria-label="Watson Running"
+      >
+        <NavLink to="/" end aria-label={t('home')}>
+          <img className={styles.logo} alt="" src={logo} />
+        </NavLink>
+        <div className={styles.links}>
+          {navLinks
+            .filter((link) => link.internal)
+            .map((link) => (
+              <NavLink key={link.url} to={link.url} className={styles.navLink}>
+                {t(link.name)}
+              </NavLink>
+            ))}
+          <NavLink to={runningJourneyPath} className={styles.navLink}>
+            {t('journey')}
+          </NavLink>
+          {navLinks
+            .filter((link) => !link.internal)
+            .map((link) => (
+              <a key={link.url} href={link.url} className={styles.navLink}>
+                {t(link.name)}
+              </a>
+            ))}
+          <button
+            type="button"
+            onClick={handleToggle}
+            className={`${styles.themeButton} ${styles.themeButtonActive}`}
+            aria-label={`Switch to ${nextTheme} theme`}
+            title={`Switch to ${nextTheme} theme`}
+          >
+            <div className={styles.iconWrapper}>{icons[theme]}</div>
+          </button>
         </div>
       </nav>
     </>

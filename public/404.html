@@ -1,17 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
   <head>
-    <meta charset="utf-8">
+    <meta charset="utf-8" />
     <title>Redirecting...</title>
     <script>
-      // Get the current path excluding the domain
-      const path = window.location.pathname;
-      // Save it to session storage
-      sessionStorage.setItem('redirect', path);
+      const { pathname, search, hash } = window.location;
+      sessionStorage.setItem('redirect', pathname + search + hash);
 
       // Get the base path from the current URL
-      const segments = window.location.pathname.split('/');
-      const basePath = segments[1] === 'watson-running' ? '/watson-running/' : '/';
+      const segments = pathname.split('/');
+      const basePath =
+        segments[1] === 'watson-running' ? '/watson-running/' : '/';
       // Redirect to index.html
       window.location.replace(window.location.origin + basePath);
     </script>

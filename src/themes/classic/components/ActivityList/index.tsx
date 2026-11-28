@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { totalStat, yearSummaryStats } from '@assets/index';
 import { loadSvgComponent } from '../../utils/svgUtils';
 import type { Activity } from '../../utils/utils';
@@ -7,6 +7,8 @@ import useActivities from '../../hooks/useActivities';
 import Header from '../Header';
 import RunTable from '../RunTable';
 import { StatusPanel } from '@core/components/StatusPanel';
+import { useLocale } from '@core/hooks/useLocale';
+import { runningJourneyPath } from '@core/runningJourney';
 import {
   formatDistanceMeters,
   formatPaceFromSpeed,
@@ -189,6 +191,7 @@ function PeriodEntry({
 }
 
 export default function ActivityList() {
+  const { t } = useLocale();
   const { activities, years } = useActivities();
   const [params, setParams] = useSearchParams();
   const requestedInterval = params.get('interval') ?? 'month';
@@ -232,8 +235,13 @@ export default function ActivityList() {
       <Header />
       <main className={styles.activityList}>
         <header className={styles.heading}>
-          <h1>运动历程</h1>
-          <p>从一段时间，回到每一次出发。</p>
+          <div>
+            <h1>运动历程</h1>
+            <p>从一段时间，回到每一次出发。</p>
+          </div>
+          <Link className={styles.journeyLink} to={runningJourneyPath}>
+            {t('journeySummaryLink')} <span aria-hidden="true">→</span>
+          </Link>
         </header>
         <section className={styles.filterContainer} aria-label="汇总筛选">
           <label>

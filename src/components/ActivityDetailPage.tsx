@@ -278,11 +278,6 @@ export default function ActivityDetailPage({
             {dark ? '浅色模式' : '深色模式'}
           </button>
         </nav>
-        {runId !== null && (
-          <Suspense fallback={null}>
-            <GeographyOverview runId={runId} />
-          </Suspense>
-        )}
         {runId === null || error ? (
           <>
             {runId !== null && (
@@ -291,6 +286,11 @@ export default function ActivityDetailPage({
               </Suspense>
             )}
             {runId !== null && renderReview?.(runId)}
+            {runId !== null && (
+              <Suspense fallback={null}>
+                <GeographyOverview runId={runId} />
+              </Suspense>
+            )}
             <StatusPanel
               kind="error"
               title={runId === null ? '无效的运动记录' : '运动详情暂不可用'}
@@ -372,6 +372,11 @@ export default function ActivityDetailPage({
               </div>
             </section>
 
+            {runId !== null && (
+              <Suspense fallback={null}>
+                <GeographyOverview runId={runId} />
+              </Suspense>
+            )}
             {runId !== null && renderReview?.(runId)}
             <section className={styles.section}>
               <div className={styles.sectionHeading}>

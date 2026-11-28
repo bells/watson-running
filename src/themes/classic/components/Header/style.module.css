@@ -1,7 +1,56 @@
+.nav,
+.links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.links {
+  justify-content: end;
+  flex-wrap: wrap;
+}
+
+.nav > a {
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.nav > a[aria-current='page'] {
+  box-shadow: 0 0 0 1px var(--running-accent);
+}
+
+.logo {
+  width: clamp(44px, 8vw, 64px);
+  height: auto;
+  border-radius: 50%;
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 6px;
+  color: var(--running-muted);
+  text-decoration: none;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.navLink:hover,
+.navLink[aria-current='page'] {
+  color: var(--running-accent);
+}
+
+.navLink[aria-current='page'] {
+  font-weight: 600;
+}
+
 .themeButton {
   border-radius: 50%;
   transition: all 0.2s ease;
   width: 44px;
+  flex: 0 0 44px;
   height: 44px;
   display: flex;
   align-items: center;

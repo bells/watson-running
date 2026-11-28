@@ -3,6 +3,11 @@
   margin: 32px auto 80px;
 }
 .heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
   padding-block: 24px;
 }
 .heading h1 {
@@ -12,6 +17,14 @@
 .heading p {
   margin-top: 12px;
   color: var(--running-muted);
+}
+.journeyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--running-accent);
+  font-size: 14px;
 }
 .filterContainer {
   display: flex;

@@ -6,6 +6,7 @@ interface ISiteMetadataResult {
   navLinks: {
     name: string;
     url: string;
+    internal?: boolean;
   }[];
 }
 
@@ -21,15 +22,16 @@ const data: ISiteMetadataResult = {
   description: "Watson's personal running platform",
   navLinks: [
     {
-      name: 'Summary',
-      url: `${getBasePath()}/summary`,
+      name: 'summary',
+      url: '/summary',
+      internal: true,
     },
     {
-      name: 'Blog',
+      name: 'blog',
       url: 'https://bells.github.io/',
     },
     {
-      name: 'About',
+      name: 'about',
       url: 'https://github.com/bells/watson-running',
     },
   ],

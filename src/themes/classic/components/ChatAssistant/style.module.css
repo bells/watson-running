@@ -18,7 +18,8 @@
 }
 
 .dialog {
-  --chat-reading-width: 50rem;
+  --assistant-content-width: 50rem;
+  --assistant-gutter: 1.25rem;
   position: fixed;
   inset: 0 0 0 auto;
   width: min(460px, 100%);
@@ -45,6 +46,7 @@
 }
 
 .panel {
+  container: assistant-panel / inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -60,10 +62,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  width: 100%;
-  max-width: calc(var(--chat-reading-width) + 2.5rem);
-  margin-inline: auto;
-  padding: 0.25rem 1rem 0;
+  padding-block: 0.25rem 0;
   flex-shrink: 0;
   color: var(--running-accent);
 }
@@ -116,15 +115,35 @@
 
 .messages {
   height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 1rem 1.25rem;
-  scrollbar-gutter: stable;
+  padding-block: 1rem;
 }
 
+.messages,
+.trainingArea {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable both-edges;
+}
+
+.trainingArea {
+  flex: 1;
+  min-height: 0;
+  padding-block: 1rem 1.5rem;
+}
+
+.header,
+.toolbar,
 .transcript,
-.composerContent {
-  max-width: var(--chat-reading-width);
+.composerContent,
+.trainingContent {
+  width: min(
+    calc(100% - var(--assistant-gutter) * 2),
+    var(--assistant-content-width)
+  );
+  width: min(
+    calc(100cqw - var(--assistant-gutter) * 2),
+    var(--assistant-content-width)
+  );
   margin-inline: auto;
 }
 
@@ -263,7 +282,7 @@
 
 .composer {
   flex-shrink: 0;
-  padding: 0.25rem 1.25rem 0.5rem;
+  padding-block: 0.25rem 0.5rem;
   border-top: 1px solid var(--running-border);
 }
 
@@ -328,7 +347,6 @@
 
 .composer textarea::placeholder,
 .tokenField input::placeholder {
-  color: inherit;
   color: var(--running-muted);
 }
 .composerFooter {
@@ -392,10 +410,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
-  max-width: calc(var(--chat-reading-width) + 2.5rem);
-  margin-inline: auto;
-  padding: 0 0.75rem 0.25rem;
+  padding-bottom: 0.25rem;
   flex-shrink: 0;
   border-bottom: 1px solid var(--running-border);
 }
@@ -424,7 +439,7 @@
 .toolbarPanel,
 .weatherPanel {
   position: absolute;
-  inset-inline: 0.75rem;
+  inset-inline: 0;
   z-index: 3;
   max-height: min(22rem, 48dvh);
   overflow-y: auto;
@@ -473,6 +488,7 @@
 
 @media (max-width: 600px) {
   .dialog {
+    --assistant-gutter: 1rem;
     width: 100%;
     border-left: 0;
   }
@@ -481,12 +497,9 @@
     display: none;
   }
 
-  .messages {
-    padding: 0.75rem 1rem;
-  }
-
-  .composer {
-    padding-inline: 1rem;
+  .messages,
+  .trainingArea {
+    padding-top: 0.75rem;
   }
 }
 
