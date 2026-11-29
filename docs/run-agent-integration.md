@@ -40,6 +40,14 @@ The application also implements these unversioned backend APIs for separate use:
 - 续聊的模型上下文包括最近最多四个完整轮次，每条保留最多 750 UTF-8 字节。页面可回看完整消息。访客由浏览器提交近期文本，站主由 RunAgent 读取该会话记录。
 - 用 `pnpm test:chat:history` 运行本地 Chromium 回归。测试使用合成响应。
 
+## 会话分享与请求排查
+
+打开 **AI 跑步助手 → 分享会话 → 复制会话**，可以把当前会话的问答、已保存的会话 ID、每轮的 `requestId` 和当前显示的失败信息一并粘贴到 Codex。可以先在文本框里查看内容。只需定位一轮时，可在回答下方或失败提示旁点击 **复制 ID**。
+
+新完成的访客和站主问答会随历史保留后端返回的 ID。较早的记录和开发版 `/api/chat` 可能没有 ID。浏览器未收到 RunAgent 响应时，也可能只显示本地错误。分享内容由浏览器生成，仅在点击复制时写入剪贴板。可直接选中文字手动复制。
+
+在 RunAgent 容器日志里用分享的 ID 搜索 `requestId=<ID>`，即可查看对应问答请求的路由、状态和耗时。站主续聊发生幂等重试时，会话保留生成原回答的 ID。
+
 ## Classic post-run review
 
 `VITE_RUN_AGENT_RUN_REVIEW=true` enables the private review entry on Classic. Use the activity detail page to query a saved report with `GET /api/v1/runs/{runId}/review` or explicitly start one with `POST` on the same path. Both calls use the existing in-memory Bearer token. The browser submits the activity ID in the path and an empty body.

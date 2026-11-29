@@ -23,6 +23,22 @@ async function bounded(promise) {
   }
 }
 
+async function assertComposerLayout(dialog) {
+  const input = dialog.getByRole('textbox', { name: '你的问题' });
+  const send = dialog.getByRole('button', { name: '发送', exact: true });
+  const [inputBox, sendBox, panelBox] = await Promise.all([
+    input.boundingBox(),
+    send.boundingBox(),
+    dialog.boundingBox(),
+  ]);
+  assert.ok(sendBox.x >= inputBox.x + inputBox.width);
+  assert.ok(
+    Math.abs(sendBox.y + sendBox.height - inputBox.y - inputBox.height) < 2
+  );
+  assert.ok(sendBox.height >= 44);
+  assert.ok(sendBox.x + sendBox.width <= panelBox.x + panelBox.width);
+}
+
 test('Classic autosaves guest conversations and opens a fresh conversation after reload', async (t) => {
   process.env.VITE_RUN_AGENT_PUBLIC_API = 'true';
   process.env.VITE_RUN_AGENT_CHAT_HISTORY = 'true';
@@ -40,7 +56,15 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
     await t.test(`${width}px`, async () => {
       const context = await browser.newContext({
         viewport: { width, height: 844 },
+        hasTouch: width === 390,
+        isMobile: width === 390,
+        colorScheme: width === 390 ? 'light' : 'dark',
+        permissions: ['clipboard-read', 'clipboard-write'],
       });
+      await context.addInitScript(
+        (theme) => localStorage.setItem('theme', theme),
+        width === 390 ? 'light' : 'dark'
+      );
       const page = await context.newPage();
       try {
         page.setDefaultTimeout(6000);
@@ -95,7 +119,7 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
           if (url.pathname === '/src/static/activities.json' && !url.search)
             return route.fulfill({ json: [] });
           if (url.pathname === '/api/visitor-city')
-            return route.fulfill({ json: { city: null } });
+            return route.fulfill({ json: { city: '深圳' } });
           if (url.pathname === '/api/v1/chat') {
             const body = route.request().postDataJSON();
             guestRequests.push(body);
@@ -114,7 +138,13 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
               return;
             }
             if (body.message === '失败的访客问题')
-              return route.fulfill({ status: 503, body: 'unavailable' });
+              return route.fulfill({
+                status: 503,
+                json: {
+                  requestId: 'guest-failed',
+                  message: 'internal details',
+                },
+              });
             return route.fulfill({
               json: { requestId: 'mock-chat', content: '合成访客回答' },
             });
@@ -155,6 +185,7 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
             id: clientTurnId,
             question: message,
             answer: '合成站主回答',
+            requestId: `owner-${ownerRequests.length}`,
           };
           ownerHistory.set(id, [...(ownerHistory.get(id) ?? []), turn]);
           if (message === '晚到的站主回答') {
@@ -187,7 +218,61 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
 
         await page.goto(origin);
         let dialog = await open();
-        await dialog.getByText('自动保存在此浏览器', { exact: true }).waitFor();
+        const saveStatus = dialog.getByText('自动保存在此浏览器', {
+          exact: true,
+        });
+        await saveStatus.waitFor();
+        await dialog
+          .getByRole('button', { name: '天气设置 · 深圳 · 现在' })
+          .waitFor();
+        await assertComposerLayout(dialog);
+        const helpToggle = dialog.getByRole('button', {
+          name: '说明',
+          exact: true,
+        });
+        const helpPanel = dialog.locator('#runagent-tool-help');
+        const [statusBox, toggleBox] = await Promise.all([
+          saveStatus.boundingBox(),
+          helpToggle.boundingBox(),
+        ]);
+        assert.ok(toggleBox.x >= statusBox.x + statusBox.width);
+        assert.equal(
+          await dialog.getByText('Enter 发送 · Shift+Enter 换行').isVisible(),
+          false
+        );
+        assert.equal(
+          await dialog.getByText(/^仅保存在此浏览器/).isVisible(),
+          false
+        );
+        await helpToggle.click();
+        assert.deepEqual(
+          await helpPanel.getByRole('listitem').allTextContents(),
+          [
+            '仅保存在此浏览器，共用此浏览器的人也能打开。刷新后从新对话开始。',
+            'Enter 发送 · Shift+Enter 换行',
+          ]
+        );
+        await dialog.screenshot({ path: `/tmp/runagent-help-${width}.png` });
+        await helpToggle.press('Escape');
+        assert.equal(await helpPanel.isVisible(), false);
+        assert.equal(await helpToggle.getAttribute('aria-expanded'), 'false');
+        if (width === 390) {
+          assert.equal((await dialog.boundingBox()).width, 390);
+          await page.setViewportSize({ width: 320, height: 600 });
+          await assertComposerLayout(dialog);
+          assert.ok(
+            await dialog.evaluate(
+              (element) => element.scrollWidth <= element.clientWidth
+            )
+          );
+          await page.setViewportSize({ width, height: 844 });
+        }
+        const composerInput = dialog.getByRole('textbox', { name: '你的问题' });
+        await composerInput.fill('出门跑步前要怎么热身？');
+        await dialog.screenshot({
+          path: `/tmp/runagent-composer-${width}.png`,
+        });
+        await composerInput.clear();
         assert.equal((await guestSessions()).length, 0);
         await send(dialog, '保存的半马问题', '合成访客回答');
         await dialog
@@ -200,6 +285,49 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
         });
         const firstId = records[0].id;
         assert.equal(records[0].turns.length, 1);
+        assert.equal(records[0].turns[0].requestId, 'mock-chat');
+        const readClipboard = () =>
+          page.evaluate(() => navigator.clipboard.readText());
+        await dialog
+          .getByRole('button', { name: '复制 requestId mock-chat' })
+          .click();
+        assert.equal(await readClipboard(), 'mock-chat');
+        const share = dialog.getByRole('button', { name: '分享会话' });
+        await share.click();
+        const preview = dialog.getByRole('textbox', { name: '会话分享内容' });
+        const guestExport = await preview.inputValue();
+        assert.match(guestExport, /保存的半马问题/);
+        assert.match(guestExport, /合成访客回答/);
+        assert.match(guestExport, /requestId: `mock-chat`/);
+        await page.screenshot({ path: `/tmp/runagent-share-${width}.png` });
+        await dialog.getByRole('button', { name: '复制会话' }).click();
+        assert.equal(await readClipboard(), guestExport);
+        await share.click();
+        if (width === 390) {
+          await page.evaluate(() => {
+            navigator.clipboard.writeText = () =>
+              Promise.reject(
+                new DOMException('Copy blocked', 'NotAllowedError')
+              );
+          });
+          await share.click();
+          await dialog.getByRole('button', { name: '复制会话' }).click();
+          await dialog
+            .getByText('复制失败，请手动复制', { exact: true })
+            .waitFor();
+          assert.deepEqual(
+            await preview.evaluate((element) => [
+              document.activeElement === element,
+              element.selectionStart,
+              element.selectionEnd,
+            ]),
+            [true, 0, guestExport.length]
+          );
+          await page.evaluate(() => {
+            delete navigator.clipboard.writeText;
+          });
+          await share.click();
+        }
         await send(dialog, '第一段继续聊', '合成访客回答');
         records = await guestSessions();
         assert.equal(records.length, 1);
@@ -231,6 +359,12 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
           .getByRole('button', { name: '保存的半马问题', exact: true })
           .click();
         await dialog.getByText('第一段继续聊', { exact: true }).waitFor();
+        assert.equal(
+          await dialog
+            .getByRole('button', { name: '复制 requestId mock-chat' })
+            .count(),
+          2
+        );
         await send(dialog, '接着问访客问题', '合成访客回答');
         assert.deepEqual(guestRequests.at(-1).history, [
           { role: 'user', content: '保存的半马问题' },
@@ -250,6 +384,9 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
         await dialog
           .getByRole('checkbox', { name: '临时对话（不保存）', exact: true })
           .check();
+        await helpToggle.click();
+        await helpPanel.getByText(/^刷新后不会保留/).waitFor();
+        await helpToggle.click();
         await send(dialog, '临时问题', '合成访客回答');
         await dialog
           .getByText('临时对话，仅保留在本页。', { exact: true })
@@ -272,6 +409,18 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
         await dialog.getByLabel('你的问题').fill('失败的访客问题');
         await dialog.getByRole('button', { name: '发送', exact: true }).click();
         await dialog.getByRole('alert').waitFor();
+        assert.ok((await dialog.getByRole('alert').boundingBox()).height < 100);
+        await dialog
+          .getByRole('button', { name: '复制 requestId guest-failed' })
+          .click();
+        assert.equal(await readClipboard(), 'guest-failed');
+        await dialog.getByRole('button', { name: '分享会话' }).click();
+        const failureExport = await dialog
+          .getByRole('textbox', { name: '会话分享内容' })
+          .inputValue();
+        assert.match(failureExport, /失败的访客问题/);
+        assert.match(failureExport, /requestId: `guest-failed`/);
+        assert.doesNotMatch(failureExport, /internal details/);
         assert.equal((await guestSessions()).length, 2);
         await dialog
           .getByRole('button', { name: '新对话', exact: true })
@@ -524,6 +673,17 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
           .getByRole('button', { name: '站主的半马问题', exact: true })
           .click();
         await dialog.getByText('合成站主回答', { exact: true }).waitFor();
+        await dialog
+          .getByRole('button', { name: '复制 requestId owner-1' })
+          .click();
+        assert.equal(await readClipboard(), 'owner-1');
+        await dialog.getByRole('button', { name: '分享会话' }).click();
+        const ownerExport = await dialog
+          .getByRole('textbox', { name: '会话分享内容' })
+          .inputValue();
+        assert.match(ownerExport, /站主的半马问题/);
+        assert.match(ownerExport, /requestId: `owner-1`/);
+        assert.ok(!ownerExport.includes(ownerToken));
         await send(dialog, '站主续聊', '合成站主回答');
         assert.equal([...ownerHistory.values()][0].length, 2);
 
@@ -634,14 +794,18 @@ test('Classic keeps long answers readable on a short desktop viewport', async (t
   assert.equal(await dialog.getByLabel('出跑城市').isVisible(), false);
 
   await question.fill('给我一段完整的训练建议');
-  await dialog.getByRole('button', { name: '发送', exact: true }).click();
+  await question.press('End');
+  await question.press('Shift+Enter');
+  await question.pressSequentially('可以分几段。');
+  assert.match(await question.inputValue(), /\n可以分几段。$/);
+  await question.press('Enter');
   const answer = dialog.getByRole('article', { name: '助手' });
   const opening = answer.getByText(paragraphs[0], { exact: true });
   await opening.waitFor();
   const compact = await dialog.boundingBox();
   const reading = await transcript.boundingBox();
   const first = await opening.boundingBox();
-  assert.ok(compact.width <= 540);
+  assert.ok(compact.width >= 580 && compact.width <= 620);
   assert.ok(reading.height >= 420, `reading area was ${reading.height}px`);
   t.diagnostic(
     `Collapsed tools leave ${reading.height}px for reading at 1390 × 744`

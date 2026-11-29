@@ -115,18 +115,26 @@ test('Classic private assistant queries training stats and still sends general c
         const accessToken = dialog.getByLabel('访问令牌');
         if (surface === 'desktop')
           await dialog.getByRole('button', { name: '最大化' }).click();
-        const composerBounds = await dialog.locator('textarea').boundingBox();
+        const [questionBounds, sendBounds] = await Promise.all([
+          dialog.getByRole('textbox', { name: '你的问题' }).boundingBox(),
+          dialog
+            .getByRole('button', { name: '发送', exact: true })
+            .boundingBox(),
+        ]);
         await dialog.getByRole('button', { name: '我的训练' }).click();
         const summary = dialog.getByRole('button', { name: '查询汇总' });
         const formBounds = await dialog
           .locator('form')
           .filter({ has: page.getByRole('button', { name: '查询汇总' }) })
           .boundingBox();
-        assert.ok(composerBounds && formBounds);
+        assert.ok(questionBounds && sendBounds && formBounds);
+        const composerLeft = questionBounds.x;
+        const composerRight = sendBounds.x + sendBounds.width;
+        const formRight = formBounds.x + formBounds.width;
         assert.ok(
-          Math.abs(composerBounds.x - formBounds.x) <= 1 &&
-            Math.abs(composerBounds.width - formBounds.width) <= 1,
-          `Composer ${composerBounds.x}/${composerBounds.width}, form ${formBounds.x}/${formBounds.width}`
+          Math.abs(composerLeft - formBounds.x) <= 1 &&
+            Math.abs(composerRight - formRight) <= 1,
+          `Composer ${composerLeft}–${composerRight}, form ${formBounds.x}–${formRight}`
         );
         assert.equal(await summary.isDisabled(), true);
         assert.equal(requests.length, 0);

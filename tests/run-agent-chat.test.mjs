@@ -75,6 +75,35 @@ test('rejects non-2xx without exposing the response body or retrying', async () 
   assert.equal(calls, 1);
 });
 
+test('keeps a versioned error request ID and uses safe error text', async () => {
+  const request = () =>
+    requestChat({ message: 'test' }, signal(), undefined, undefined, true);
+  globalThis.fetch = async () =>
+    Response.json(
+      { requestId: 'chat-rate-limited', message: 'internal details' },
+      { status: 429 }
+    );
+  await assert.rejects(request(), {
+    kind: 'rateLimited',
+    requestId: 'chat-rate-limited',
+    message: '请求过于频繁，请等几秒再试。',
+  });
+
+  globalThis.fetch = async () =>
+    new Response('bad gateway', {
+      status: 502,
+      headers: { 'X-Request-Id': 'chat-proxy-error' },
+    });
+  await assert.rejects(request(), {
+    kind: 'http',
+    requestId: 'chat-proxy-error',
+  });
+
+  globalThis.fetch = async () =>
+    Response.json({ requestId: 'invalid id\n' }, { status: 500 });
+  await assert.rejects(request(), { kind: 'http', requestId: undefined });
+});
+
 test('validates JSON and content shape', async () => {
   for (const data of [
     null,

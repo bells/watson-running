@@ -23,9 +23,10 @@ import {
 import { useSuggestedCity } from '../RunningAdvice/useSuggestedCity';
 import { useDeviceCity } from '../RunningAdvice/useDeviceCity';
 import ConversationHistory from './ConversationHistory';
+import ConversationShare, { ChatRequestId } from './ConversationShare';
 import { useConversationScroll } from './useConversationScroll';
 
-type AssistantTool = 'history' | 'owner' | 'weather';
+type AssistantTool = 'history' | 'owner' | 'weather' | 'share' | 'help';
 
 const examples = ['一周跑几次比较合适？', '跑前热身应该怎么做？'];
 const knowledgeExample = '丹尼尔斯的 T 配速训练有什么用？';
@@ -85,6 +86,8 @@ export default function ChatAssistant({
     maximized
   );
   const hasHistory = !showTraining && (chat.guest || (chat.owner && canSend));
+  const canShare =
+    !showTraining && (chat.hasCompletedTurn || Boolean(chat.error?.question));
   const hasOwnerAccess = publicApi || privateChat;
   const suggestedCity = useSuggestedCity(publicApi && open);
   const deviceCity = useDeviceCity((city) =>
@@ -327,7 +330,7 @@ export default function ChatAssistant({
                   : '私有试用 · 对话、训练结果和访问令牌仅保留在本页。'
                 : '开发环境 · 每次仅发送当前问题，对话仅保留在本页。个人数据是否可用由服务端决定。'}
           </p>
-          {(trainingEnabled || hasHistory || hasOwnerAccess) && (
+          {(trainingEnabled || hasHistory || hasOwnerAccess || canShare) && (
             <div className={styles.toolbar}>
               {trainingEnabled && (
                 <nav className={styles.modes} aria-label="助手模式">
@@ -361,6 +364,16 @@ export default function ChatAssistant({
                     onClick={() => toggleTool('history')}
                   >
                     历史对话
+                  </button>
+                )}
+                {canShare && (
+                  <button
+                    type="button"
+                    aria-expanded={tool === 'share'}
+                    aria-controls="runagent-tool-share"
+                    onClick={() => toggleTool('share')}
+                  >
+                    分享会话
                   </button>
                 )}
                 {hasOwnerAccess && (
@@ -407,6 +420,21 @@ export default function ChatAssistant({
                   {tokenField}
                 </div>
               )}
+              {canShare && (
+                <div
+                  id="runagent-tool-share"
+                  className={styles.toolbarPanel}
+                  hidden={tool !== 'share'}
+                >
+                  {tool === 'share' && (
+                    <ConversationShare
+                      sessionId={chat.sessionId}
+                      turns={chat.turns}
+                      failure={chat.error}
+                    />
+                  )}
+                </div>
+              )}
             </div>
           )}
           {showTraining ? (
@@ -446,11 +474,7 @@ export default function ChatAssistant({
                   <div className={styles.transcript} ref={transcriptRef}>
                     {chat.messages.length === 0 && (
                       <div className={styles.empty}>
-                        <span className={styles.spark} aria-hidden="true">
-                          ✦
-                        </span>
                         <h3>聊聊跑步吧</h3>
-                        <p>从一个小问题开始</p>
                         {(publicApi
                           ? [knowledgeExample, weatherExample]
                           : examples
@@ -461,7 +485,9 @@ export default function ChatAssistant({
                             disabled={chat.pending || chat.historyBusy}
                             onClick={() => tryExample(question)}
                           >
-                            {question}
+                            <span className={styles.exampleLabel}>
+                              {question}
+                            </span>
                             <span aria-hidden="true">↗</span>
                           </button>
                         ))}
@@ -492,6 +518,9 @@ export default function ChatAssistant({
                         </div>
                         {message.role === 'assistant' && (
                           <RunningEvidenceDetails evidence={message.evidence} />
+                        )}
+                        {message.requestId && (
+                          <ChatRequestId requestId={message.requestId} />
                         )}
                       </article>
                     ))}
@@ -534,53 +563,61 @@ export default function ChatAssistant({
               >
                 <div className={styles.composerContent}>
                   {chat.error && (
-                    <StatusPanel
-                      kind="error"
-                      title="回答暂不可用"
-                      description={chat.error}
-                    />
+                    <div className={styles.composerFeedback}>
+                      <StatusPanel
+                        kind="error"
+                        title="回答暂不可用"
+                        description={chat.error.message}
+                        className={styles.sendError}
+                      />
+                      {chat.error.requestId && (
+                        <ChatRequestId requestId={chat.error.requestId} />
+                      )}
+                    </div>
                   )}
                   {chat.historyError && (
                     <p role="alert" className={styles.composerNote}>
                       {chat.historyError}
                     </p>
                   )}
-                  {(publicApi || chat.guest) && (
-                    <div className={styles.composerTools}>
-                      {publicApi && (
-                        <button
-                          type="button"
-                          className={styles.weatherToggle}
-                          aria-label={
-                            weatherSummary === '天气设置'
-                              ? weatherSummary
-                              : `天气设置 · ${weatherSummary}`
+                  <div className={styles.composerTools}>
+                    {publicApi && (
+                      <button
+                        type="button"
+                        className={styles.weatherToggle}
+                        aria-label={
+                          weatherSummary === '天气设置'
+                            ? weatherSummary
+                            : `天气设置 · ${weatherSummary}`
+                        }
+                        aria-expanded={tool === 'weather'}
+                        aria-controls="runagent-tool-weather"
+                        onClick={() => toggleTool('weather')}
+                      >
+                        {weatherSummary}
+                      </button>
+                    )}
+                    {chat.guest && (
+                      <label className={styles.saveMode}>
+                        <input
+                          type="checkbox"
+                          checked={chat.temporary}
+                          disabled={
+                            chat.pending ||
+                            chat.historyBusy ||
+                            chat.hasCompletedTurn
                           }
-                          aria-expanded={tool === 'weather'}
-                          aria-controls="runagent-tool-weather"
-                          onClick={() => toggleTool('weather')}
-                        >
-                          {weatherSummary}
-                        </button>
-                      )}
+                          onChange={(event) =>
+                            chat.setTemporary(event.target.checked)
+                          }
+                          aria-describedby="runagent-save-notice"
+                        />
+                        临时对话（不保存）
+                      </label>
+                    )}
+                    <div className={styles.composerActions}>
                       {chat.guest && (
                         <>
-                          <label className={styles.saveMode}>
-                            <input
-                              type="checkbox"
-                              checked={chat.temporary}
-                              disabled={
-                                chat.pending ||
-                                chat.historyBusy ||
-                                chat.hasCompletedTurn
-                              }
-                              onChange={(event) =>
-                                chat.setTemporary(event.target.checked)
-                              }
-                              aria-describedby="runagent-save-notice"
-                            />
-                            临时对话（不保存）
-                          </label>
                           <p className={styles.composerNote} role="status">
                             {chat.temporary
                               ? '临时对话，仅保留在本页。'
@@ -606,22 +643,39 @@ export default function ChatAssistant({
                             )}
                         </>
                       )}
+                      <button
+                        type="button"
+                        className={styles.helpToggle}
+                        aria-expanded={tool === 'help'}
+                        aria-controls="runagent-tool-help"
+                        onClick={() => toggleTool('help')}
+                      >
+                        说明
+                      </button>
                     </div>
-                  )}
-                  {chat.guest && (
-                    <p
-                      className={styles.composerNote}
-                      id="runagent-save-notice"
-                    >
-                      {chat.temporary
-                        ? '刷新后不会保留。开始新对话后可重新选择保存方式。'
-                        : '仅保存在此浏览器，共用此浏览器的人也能打开。刷新后从新对话开始。'}
-                    </p>
-                  )}
+                  </div>
+                  <div
+                    id="runagent-tool-help"
+                    className={`${styles.composerPanel} ${styles.helpPanel}`}
+                    hidden={tool !== 'help'}
+                  >
+                    <ol className={styles.helpList}>
+                      {chat.guest && (
+                        <li id="runagent-save-notice">
+                          {chat.temporary
+                            ? '刷新后不会保留。开始新对话后可重新选择保存方式。'
+                            : '仅保存在此浏览器，共用此浏览器的人也能打开。刷新后从新对话开始。'}
+                        </li>
+                      )}
+                      <li id="runagent-input-hint">
+                        Enter 发送 · Shift+Enter 换行
+                      </li>
+                    </ol>
+                  </div>
                   {publicApi && (
                     <div
                       id="runagent-tool-weather"
-                      className={styles.weatherPanel}
+                      className={styles.composerPanel}
                       hidden={tool !== 'weather'}
                     >
                       {tool === 'weather' && (
@@ -637,43 +691,40 @@ export default function ChatAssistant({
                   <label htmlFor="runagent-question" className="sr-only">
                     你的问题
                   </label>
-                  <textarea
-                    ref={inputRef}
-                    id="runagent-question"
-                    rows={2}
-                    maxLength={
-                      privateChat || publicApi
-                        ? CHAT_MAX_LENGTH * 2
-                        : CHAT_MAX_LENGTH
-                    }
-                    value={chat.draft}
-                    readOnly={chat.pending}
-                    placeholder="输入跑步相关的问题…"
-                    aria-describedby="runagent-input-hint"
-                    onChange={(event) => chat.setDraft(event.target.value)}
-                    onCompositionStart={() => {
-                      composingRef.current = true;
-                    }}
-                    onCompositionEnd={() => {
-                      composingRef.current = false;
-                    }}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === 'Enter' &&
-                        !event.shiftKey &&
-                        !composingRef.current &&
-                        !event.nativeEvent.isComposing &&
-                        event.keyCode !== 229
-                      ) {
-                        event.preventDefault();
-                        send();
+                  <div className={styles.inputRow}>
+                    <textarea
+                      ref={inputRef}
+                      id="runagent-question"
+                      rows={2}
+                      maxLength={
+                        privateChat || publicApi
+                          ? CHAT_MAX_LENGTH * 2
+                          : CHAT_MAX_LENGTH
                       }
-                    }}
-                  />
-                  <div className={styles.composerFooter}>
-                    <span id="runagent-input-hint">
-                      Enter 发送 · Shift+Enter 换行
-                    </span>
+                      value={chat.draft}
+                      readOnly={chat.pending}
+                      placeholder="输入跑步相关的问题…"
+                      aria-describedby="runagent-input-hint"
+                      onChange={(event) => chat.setDraft(event.target.value)}
+                      onCompositionStart={() => {
+                        composingRef.current = true;
+                      }}
+                      onCompositionEnd={() => {
+                        composingRef.current = false;
+                      }}
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === 'Enter' &&
+                          !event.shiftKey &&
+                          !composingRef.current &&
+                          !event.nativeEvent.isComposing &&
+                          event.keyCode !== 229
+                        ) {
+                          event.preventDefault();
+                          send();
+                        }
+                      }}
+                    />
                     <button
                       type="submit"
                       className={styles.send}

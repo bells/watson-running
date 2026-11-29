@@ -19,6 +19,12 @@ interface Session {
   savedTurns: number;
 }
 
+interface ChatFailure {
+  message: string;
+  question?: string;
+  requestId?: string;
+}
+
 export function useRunAgentChat(
   accessToken?: string,
   publicApi = false,
@@ -35,7 +41,7 @@ export function useRunAgentChat(
   const [saveFailure, setSaveFailure] = useState<'storage' | 'conflict' | null>(
     null
   );
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ChatFailure | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyRevision, setHistoryRevision] = useState(0);
   const activeRef = useRef<AbortController | null>(null);
@@ -216,7 +222,7 @@ export function useRunAgentChat(
         ? [...message].length
         : message.length) > CHAT_MAX_LENGTH
     ) {
-      setError(new ChatError('input').message);
+      setError({ message: new ChatError('input').message });
       return;
     }
 
@@ -254,6 +260,7 @@ export function useRunAgentChat(
           id: turnId,
           question: message,
           answer: response.content,
+          requestId: response.requestId,
           evidence: response.evidence,
         };
       }
@@ -277,9 +284,12 @@ export function useRunAgentChat(
     } catch (failure: unknown) {
       if (activeRef.current !== controller) return;
       if (failure instanceof ChatError && failure.kind === 'cancelled') return;
-      setError(
-        failure instanceof ChatError ? failure.message : '发送失败，请重试。'
-      );
+      setError({
+        question: message,
+        message:
+          failure instanceof ChatError ? failure.message : '发送失败，请重试。',
+        requestId: failure instanceof ChatError ? failure.requestId : undefined,
+      });
     } finally {
       finish(controller);
     }
@@ -292,12 +302,14 @@ export function useRunAgentChat(
         role: 'user' as const,
         content: turn.question,
         evidence: undefined,
+        requestId: undefined,
       },
       {
         id: turn.id + '-answer',
         role: 'assistant' as const,
         content: turn.answer,
         evidence: turn.evidence,
+        requestId: turn.requestId,
       },
     ]);
     if (unsent)
@@ -306,6 +318,7 @@ export function useRunAgentChat(
         role: 'user',
         content: unsent.question,
         evidence: undefined,
+        requestId: undefined,
       });
 
     return messages;
@@ -313,6 +326,7 @@ export function useRunAgentChat(
 
   return {
     messages,
+    turns: session.turns,
     draft,
     setDraft,
     error,

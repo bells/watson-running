@@ -2,6 +2,8 @@ import {
   CHAT_TIMEOUT_MS,
   ChatError,
   isPrivateChatToken,
+  readChatRequestId,
+  readChatRequestIdHeader,
   type ChatRequest,
 } from './runAgentChat';
 import { readRunningEvidence, type RunningEvidence } from './runAgentEvidence';
@@ -16,6 +18,7 @@ export interface ChatTurn {
   id: string;
   question: string;
   answer: string;
+  requestId?: string;
   evidence?: RunningEvidence;
 }
 
@@ -72,6 +75,7 @@ function readSummary(value: unknown): ConversationSummary {
 }
 
 function readTurn(value: unknown): ChatTurn {
+  const requestId = readChatRequestId(value);
   if (
     typeof value !== 'object' ||
     value === null ||
@@ -83,11 +87,12 @@ function readTurn(value: unknown): ChatTurn {
     !('answer' in value) ||
     typeof value.answer !== 'string'
   )
-    throw new ChatError('invalid');
+    throw new ChatError('invalid', requestId);
   return {
     id: value.id,
     question: value.question,
     answer: value.answer,
+    requestId,
     evidence:
       'evidence' in value ? readRunningEvidence(value.evidence) : undefined,
   };
@@ -109,6 +114,7 @@ async function ownerRequest(
   const headers = new Headers();
   headers.set('Authorization', `Bearer ${token}`);
   if (init.body) headers.set('Content-Type', 'application/json');
+  let requestId: string | undefined;
   try {
     const response = await fetch(path, {
       ...init,
@@ -118,22 +124,31 @@ async function ownerRequest(
       redirect: 'error',
       cache: 'no-store',
     });
-    if (response.status === 401) throw new ChatError('unauthorized');
-    if (response.status === 404) throw new ChatError('conversationMissing');
-    if (response.status === 429 || response.status === 409)
-      throw new ChatError('rateLimited');
-    if (!response.ok) throw new ChatError('http');
+    requestId = readChatRequestIdHeader(response);
+    if (!response.ok) {
+      if (!requestId) {
+        const error: unknown = await response.json().catch(() => null);
+        requestId = readChatRequestId(error);
+      }
+      if (response.status === 401)
+        throw new ChatError('unauthorized', requestId);
+      if (response.status === 404)
+        throw new ChatError('conversationMissing', requestId);
+      if (response.status === 429 || response.status === 409)
+        throw new ChatError('rateLimited', requestId);
+      throw new ChatError('http', requestId);
+    }
     if (response.status === 204) return;
     try {
       return await response.json();
     } catch {
-      throw new ChatError('invalid');
+      throw new ChatError('invalid', requestId);
     }
   } catch (error: unknown) {
     if (signal.aborted) throw new ChatError('cancelled');
-    if (timeout.aborted) throw new ChatError('timeout');
+    if (timeout.aborted) throw new ChatError('timeout', requestId);
     if (error instanceof ChatError) throw error;
-    throw new ChatError('network');
+    throw new ChatError('network', requestId);
   }
 }
 
@@ -166,7 +181,7 @@ export const ownerConversations = {
       })
     );
     if (turn.id !== request.clientTurnId || turn.question !== request.message)
-      throw new ChatError('invalid');
+      throw new ChatError('invalid', turn.requestId);
     return turn;
   },
 };

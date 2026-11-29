@@ -57,6 +57,10 @@ test('every theme page shares one assistant and keeps its draft during navigatio
             return route.fulfill({ json: activities });
           if (url.pathname === '/api/visitor-city')
             return route.fulfill({ json: { city: null } });
+          if (url.pathname === '/api/v1/chat')
+            return route.fulfill({
+              json: { content: '合成回答', requestId: 'shared-assistant' },
+            });
           if (url.pathname.endsWith('/activity-details/201.json'))
             return route.fulfill({ status: 404 });
           return route.continue();
@@ -96,6 +100,12 @@ test('every theme page shares one assistant and keeps its draft during navigatio
         await assertEntry();
         await launcher.click();
         assert.equal(await draft.inputValue(), '换页后继续编辑的问题');
+        await dialog.getByRole('button', { name: '发送', exact: true }).click();
+        await dialog.getByRole('button', { name: '分享会话' }).click();
+        const exportText = await dialog
+          .getByRole('textbox', { name: '会话分享内容' })
+          .inputValue();
+        assert.match(exportText, /requestId: `shared-assistant`/);
         await dialog
           .getByRole('button', { name: '训练统计', exact: true })
           .click();
