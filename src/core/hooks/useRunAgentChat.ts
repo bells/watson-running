@@ -34,6 +34,7 @@ export function useRunAgentChat(
   const [session, setSession] = useState<Session>({ turns: [], savedTurns: 0 });
   const [unsent, setUnsent] = useState<DraftTurn | null>(null);
   const [draft, setDraft] = useState('');
+  const [partialAnswer, setPartialAnswer] = useState('');
   const [operation, setOperation] = useState<
     'send' | 'history' | 'save' | null
   >(null);
@@ -55,6 +56,7 @@ export function useRunAgentChat(
     setTemporaryMode(false);
     setSaveFailure(null);
     setUnsent(null);
+    setPartialAnswer('');
     setDraft('');
     setOperation(null);
     setError(null);
@@ -78,6 +80,7 @@ export function useRunAgentChat(
     const controller = activeRef.current;
     activeRef.current = null;
     controller?.abort();
+    setPartialAnswer('');
     setOperation(null);
   }
 
@@ -98,6 +101,7 @@ export function useRunAgentChat(
     setTemporaryMode(false);
     setSaveFailure(null);
     setUnsent(null);
+    setPartialAnswer('');
     setDraft('');
     setError(null);
     setHistoryError(null);
@@ -115,6 +119,7 @@ export function useRunAgentChat(
   function finish(controller: AbortController) {
     if (activeRef.current !== controller) return;
     activeRef.current = null;
+    setPartialAnswer('');
     setOperation(null);
   }
 
@@ -234,7 +239,12 @@ export function useRunAgentChat(
     retryRef.current = { id, key, turnId };
     const controller = start('send');
     setUnsent({ id: turnId, question: message });
+    setPartialAnswer('');
     setError(null);
+    const onDelta = (text: string) => {
+      if (activeRef.current === controller)
+        setPartialAnswer((current) => current + text);
+    };
     try {
       let turn: ChatTurn;
       if (ownerToken) {
@@ -242,7 +252,8 @@ export function useRunAgentChat(
           ownerToken,
           id,
           { message, context, clientTurnId: turnId, create },
-          controller.signal
+          controller.signal,
+          onDelta
         );
       } else {
         const response = await requestChat(
@@ -254,7 +265,8 @@ export function useRunAgentChat(
           controller.signal,
           undefined,
           accessToken,
-          publicApi
+          publicApi,
+          onDelta
         );
         turn = {
           id: turnId,
@@ -274,6 +286,7 @@ export function useRunAgentChat(
       retryRef.current = null;
       setSession(next);
       setUnsent(null);
+      setPartialAnswer('');
       setDraft('');
       if (guest && !temporaryMode && !saveFailure) {
         setOperation('save');
@@ -334,6 +347,7 @@ export function useRunAgentChat(
     cancel,
     clear,
     pending: operation === 'send',
+    partialAnswer,
     historyBusy: operation === 'history' || operation === 'save',
     saving: operation === 'save',
     temporary: temporaryMode,

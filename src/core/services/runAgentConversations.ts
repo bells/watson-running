@@ -1,9 +1,14 @@
 import {
+  CHAT_STREAM_ACCEPT,
   CHAT_TIMEOUT_MS,
   ChatError,
+  chatStatusError,
+  isChatStream,
   isPrivateChatToken,
   readChatRequestId,
   readChatRequestIdHeader,
+  readChatStream,
+  type ChatDeltaListener,
   type ChatRequest,
 } from './runAgentChat';
 import { readRunningEvidence, type RunningEvidence } from './runAgentEvidence';
@@ -107,19 +112,22 @@ async function ownerRequest(
   token: string,
   path: string,
   signal: AbortSignal,
-  init: { method?: 'POST' | 'DELETE'; body?: string } = {}
+  init: { method?: 'POST' | 'DELETE'; body?: string } = {},
+  onDelta?: ChatDeltaListener
 ): Promise<unknown> {
   if (!isPrivateChatToken(token)) throw new ChatError('unauthorized');
   const timeout = AbortSignal.timeout(CHAT_TIMEOUT_MS);
   const headers = new Headers();
   headers.set('Authorization', `Bearer ${token}`);
   if (init.body) headers.set('Content-Type', 'application/json');
+  if (onDelta) headers.set('Accept', CHAT_STREAM_ACCEPT);
+  const requestSignal = AbortSignal.any([timeout, signal]);
   let requestId: string | undefined;
   try {
     const response = await fetch(path, {
       ...init,
       headers,
-      signal: AbortSignal.any([timeout, signal]),
+      signal: requestSignal,
       credentials: 'omit',
       redirect: 'error',
       cache: 'no-store',
@@ -130,15 +138,11 @@ async function ownerRequest(
         const error: unknown = await response.json().catch(() => null);
         requestId = readChatRequestId(error);
       }
-      if (response.status === 401)
-        throw new ChatError('unauthorized', requestId);
-      if (response.status === 404)
-        throw new ChatError('conversationMissing', requestId);
-      if (response.status === 429 || response.status === 409)
-        throw new ChatError('rateLimited', requestId);
-      throw new ChatError('http', requestId);
+      throw chatStatusError(response.status, requestId, true);
     }
     if (response.status === 204) return;
+    if (onDelta && isChatStream(response))
+      return await readChatStream(response, requestSignal, onDelta, true);
     try {
       return await response.json();
     } catch {
@@ -172,13 +176,17 @@ export const ownerConversations = {
       clientTurnId: string;
       create: boolean;
     },
-    signal: AbortSignal
+    signal: AbortSignal,
+    onDelta?: ChatDeltaListener
   ) {
     const turn = readTurn(
-      await ownerRequest(token, `${path}/${id}/turns`, signal, {
-        method: 'POST',
-        body: JSON.stringify(request),
-      })
+      await ownerRequest(
+        token,
+        `${path}/${id}/turns`,
+        signal,
+        { method: 'POST', body: JSON.stringify(request) },
+        onDelta
+      )
     );
     if (turn.id !== request.clientTurnId || turn.question !== request.message)
       throw new ChatError('invalid', turn.requestId);

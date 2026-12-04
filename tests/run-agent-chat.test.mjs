@@ -195,3 +195,76 @@ test('visitor chat keeps the versioned URL and renders server-provided evidence'
   assert.equal(new Headers(options.headers).has('authorization'), false);
   assert.deepEqual(JSON.parse(options.body), { message, context });
 });
+
+test('shows SSE deltas before the terminal response across UTF-8 chunk boundaries', async () => {
+  let stream;
+  const bytes = new TextEncoder().encode(
+    ': connected\r\n\r\nevent: delta\r\ndata: {"text":"你好"}\r\n\r\n'
+  );
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/v1/chat');
+    assert.match(options.headers.Accept, /text\/event-stream/);
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          stream = controller;
+          for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+        },
+      }),
+      {
+        headers: {
+          'Content-Type': 'text/event-stream;charset=UTF-8',
+          'X-Request-Id': 'req-stream',
+        },
+      }
+    );
+  };
+  const deltas = [];
+  const answer = await requestChat(
+    { message: '你好' },
+    signal(),
+    undefined,
+    undefined,
+    true,
+    (text) => {
+      deltas.push(text);
+      stream.enqueue(
+        new TextEncoder().encode(
+          'event: done\ndata: {"content":"你好，跑者","requestId":"req-stream"}\n\n'
+        )
+      );
+      stream.close();
+    }
+  );
+  assert.deepEqual(deltas, ['你好']);
+  assert.deepEqual(answer, { content: '你好，跑者', requestId: 'req-stream' });
+});
+
+test('rejects incomplete streams and maps terminal errors without accepting partial output', async () => {
+  for (const [tail, kind] of [
+    ['', 'invalid'],
+    [
+      'event: error\ndata: {"status":429,"code":"RATE_LIMITED","requestId":"req-stream"}\n\n',
+      'rateLimited',
+    ],
+  ]) {
+    globalThis.fetch = async () =>
+      new Response('event: delta\ndata: {"text":"草稿"}\n\n' + tail, {
+        headers: {
+          'Content-Type': 'text/event-stream',
+          'X-Request-Id': 'req-stream',
+        },
+      });
+    await assert.rejects(
+      requestChat(
+        { message: 'hello' },
+        signal(),
+        undefined,
+        undefined,
+        true,
+        () => {}
+      ),
+      (error) => error.kind === kind && error.requestId === 'req-stream'
+    );
+  }
+});

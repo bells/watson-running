@@ -524,10 +524,24 @@ export default function ChatAssistant({
                         )}
                       </article>
                     ))}
+                    {chat.partialAnswer && (
+                      <article className={styles.assistant} aria-label="助手">
+                        <p className={styles.role} data-message-heading>
+                          AI 跑步助手
+                        </p>
+                        <div className={styles.content} data-message-body>
+                          <p className={styles.question}>
+                            {chat.partialAnswer}
+                          </p>
+                        </div>
+                      </article>
+                    )}
                     {chat.pending ? (
                       <StatusPanel
                         kind="loading"
-                        title="正在思考…"
+                        title={
+                          chat.partialAnswer ? '正在生成回答…' : '正在思考…'
+                        }
                         description="最长等待 60 秒。可以取消等待后编辑问题。"
                         actionLabel="取消等待"
                         onAction={chat.cancel}

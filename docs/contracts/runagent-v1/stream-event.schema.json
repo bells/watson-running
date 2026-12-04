@@ -1,101 +1,133 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "PROPOSED RunAgent v1 stream-event",
+  "title": "RunAgent v1 SSE event and decoded JSON data",
   "oneOf": [
     {
       "type": "object",
       "properties": {
-        "requestId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100,
-          "pattern": "^[A-Za-z0-9_-]+$"
+        "event": {
+          "const": "delta"
         },
-        "sequence": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "type": {
-          "const": "token"
-        },
-        "content": {
-          "type": "string",
-          "minLength": 1
+        "data": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": ["text"],
+          "additionalProperties": false
         }
       },
-      "required": [
-        "requestId",
-        "sequence",
-        "type",
-        "content"
-      ],
+      "required": ["event", "data"],
       "additionalProperties": false
     },
     {
       "type": "object",
       "properties": {
-        "requestId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100,
-          "pattern": "^[A-Za-z0-9_-]+$"
+        "event": {
+          "const": "done"
         },
-        "sequence": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "type": {
-          "const": "complete"
+        "data": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "requestId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "evidence": {
+                  "$ref": "https://run.watsonzhu.cn/contracts/runagent-v1/advice.schema.json#/definitions/evidence"
+                }
+              },
+              "required": ["requestId", "content"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "question": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "answer": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "requestId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                },
+                "evidence": {
+                  "$ref": "https://run.watsonzhu.cn/contracts/runagent-v1/advice.schema.json#/definitions/evidence"
+                }
+              },
+              "required": ["id", "question", "answer"],
+              "additionalProperties": false
+            }
+          ]
         }
       },
-      "required": [
-        "requestId",
-        "sequence",
-        "type"
-      ],
+      "required": ["event", "data"],
       "additionalProperties": false
     },
     {
       "type": "object",
       "properties": {
-        "requestId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100,
-          "pattern": "^[A-Za-z0-9_-]+$"
-        },
-        "sequence": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "type": {
+        "event": {
           "const": "error"
         },
-        "code": {
-          "type": "string",
-          "enum": [
-            "INVALID_REQUEST",
-            "AI_SERVICE_ERROR",
-            "AGENT_TIMEOUT",
-            "AGENT_TOOL_LIMIT",
-            "RUNNING_DATA_UNAVAILABLE",
-            "UNAUTHORIZED",
-            "FORBIDDEN",
-            "INTERNAL_ERROR"
-          ]
-        },
-        "message": {
-          "type": "string",
-          "minLength": 1
+        "data": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599
+            },
+            "requestId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "RATE_LIMITED",
+                "AI_SERVICE_ERROR",
+                "CHAT_BUSY",
+                "CONVERSATION_NOT_FOUND",
+                "CONVERSATION_EXISTS",
+                "TURN_CONFLICT",
+                "CONVERSATION_STORAGE_UNAVAILABLE",
+                "CHAT_FAILED"
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": ["status", "requestId", "code", "message"],
+          "additionalProperties": false
         }
       },
-      "required": [
-        "requestId",
-        "sequence",
-        "type",
-        "code",
-        "message"
-      ],
+      "required": ["event", "data"],
       "additionalProperties": false
     }
   ]

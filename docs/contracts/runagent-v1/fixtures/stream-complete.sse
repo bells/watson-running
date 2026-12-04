@@ -1,8 +1,8 @@
-id: 0
-event: token
-data: {"type": "token", "requestId": "synthetic-stream-1", "sequence": 0, "content": "先轻松走跑。"}
+:connected
 
-id: 1
-event: complete
-data: {"type": "complete", "requestId": "synthetic-stream-1", "sequence": 1}
+event:delta
+data:{"text":"轻松跑。"}
+
+event:done
+data:{"requestId":"synthetic-chat","content":"轻松跑。"}
 

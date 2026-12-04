@@ -854,3 +854,91 @@ test('Classic keeps long answers readable on a short desktop viewport', async (t
     releaseReply();
   }
 });
+
+test('shows SSE drafts before completion and discards them on cancellation', async (t) => {
+  process.env.VITE_RUN_AGENT_PUBLIC_API = 'true';
+  process.env.VITE_RUN_AGENT_CHAT_HISTORY = 'true';
+  let activeReply;
+  const vite = await createServer({
+    logLevel: 'error',
+    server: { host: '127.0.0.1', port: 0 },
+    plugins: [
+      {
+        name: 'synthetic-chat-stream',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            if (req.url !== '/api/v1/chat' || req.method !== 'POST')
+              return next();
+            req.resume();
+            res.writeHead(200, {
+              'Content-Type': 'text/event-stream;charset=UTF-8',
+              'X-Request-Id': 'synthetic-stream',
+            });
+            res.write('event: delta\ndata: {"text":"未完成的回答"}\n\n');
+            activeReply = res;
+          });
+        },
+      },
+    ],
+  });
+  t.after(() => {
+    activeReply?.destroy();
+    return vite.close();
+  });
+  await vite.listen();
+  const origin = `http://127.0.0.1:${vite.httpServer.address().port}`;
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/src/static/activities.json' && !url.search)
+      return route.fulfill({ json: [] });
+    if (url.pathname === '/api/visitor-city')
+      return route.fulfill({ json: { city: null } });
+    return route.continue();
+  });
+
+  await page.goto(origin);
+  await page
+    .getByRole('button', { name: 'AI 跑步助手' })
+    .click({ timeout: 45_000 });
+  const dialog = page.getByRole('dialog', { name: 'AI 跑步助手' });
+  const input = dialog.getByRole('textbox', { name: '你的问题' });
+  const send = dialog.getByRole('button', { name: '发送', exact: true });
+  const partial = dialog.getByText('未完成的回答', { exact: true });
+  const completed = dialog.getByText('完整回答', { exact: true });
+
+  await input.fill('第一条问题');
+  await send.click();
+  await partial.waitFor();
+  assert.equal(await completed.isVisible(), false);
+  assert.equal(
+    await dialog.getByText('已自动保存在此浏览器', { exact: true }).isVisible(),
+    false
+  );
+  const disconnected = new Promise((resolve) =>
+    activeReply.once('close', resolve)
+  );
+  await dialog.getByRole('button', { name: '取消等待' }).click();
+  await partial.waitFor({ state: 'hidden' });
+  await bounded(disconnected);
+  assert.equal(await input.inputValue(), '第一条问题');
+
+  await input.fill('第二条问题');
+  await send.click();
+  await partial.waitFor();
+  activeReply.end(
+    'event: done\ndata: {"content":"**完整回答**","requestId":"synthetic-stream"}\n\n'
+  );
+  await completed.waitFor();
+  await partial.waitFor({ state: 'hidden' });
+  assert.equal(await completed.evaluate((node) => node.tagName), 'STRONG');
+  await dialog.getByText('已自动保存在此浏览器', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+});

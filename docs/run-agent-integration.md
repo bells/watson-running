@@ -20,6 +20,8 @@ The **我的训练** view also requires `VITE_RUN_AGENT_PRIVATE_TRAINING=true` a
 
 Both production build flags default to off. Keep the training flag off until the backend route and selected dataset have completed the release smoke test. The existing activity pages continue to load the separately published static snapshot. The development-only chat path remains `POST /api/chat`.
 
+Public and owner v1 chat request SSE through the same-origin POST routes, including saved owner turns. Model text appears as it arrives. Validated book citations, race evidence and running statistics appear in the completed answer. Cancelling discards the draft and keeps the question available to edit. The browser saves only a completed guest answer. Older backends can respond with JSON on the same request. See the [wire contract](contracts/runagent-v1/README.md#聊天流式响应).
+
 The application also implements these unversioned backend APIs for separate use:
 
 | Backend API            | Current source contract                                                                                                                                                                                                                        | Frontend status           |
@@ -67,7 +69,7 @@ For regular local development the browser sends same-origin `POST /api/chat`. Th
 
 Requests time out after 60 seconds, including response-body reading. Empty input and duplicate sends are prevented. Failure retains the editable question; retry requires an explicit user action. Clear removes draft/transcript/errors and cancels the browser wait. Close/Escape cancels the wait while retaining the question and transcript, then restores entry focus. Cancellation does **not** guarantee that backend/provider work or billing stops.
 
-Markdown uses `react-markdown` with `remark-gfm` for tables, skips raw HTML, keeps safe link handling and suppresses images. There is no localStorage/sessionStorage transcript, automatic retry, SSE client, Agent client, RAG, model configuration or browser-sent activity context in this frontend milestone. Backend Tool use is decided by RunAgent; the current UI does not attest that any particular answer used a Running Tool.
+Markdown uses `react-markdown` with `remark-gfm` for tables, skips raw HTML, keeps safe link handling and suppresses images. There is no localStorage/sessionStorage transcript, automatic retry, Agent client, RAG, model configuration or browser-sent activity context in this frontend milestone. Backend Tool use is decided by RunAgent; the current UI does not attest that any particular answer used a Running Tool.
 
 ### Verification
 
@@ -145,7 +147,7 @@ Deferred; not part of the ordinary-chat milestone:
 
 1. A reviewed, versioned contract for the backend's existing read-only Running Tools; no new browser access to raw activity files.
 2. A typed question request with a bounded activity-data context.
-3. SSE streaming for answer text, explicit completion/error events and any approved tool progress event; the current backend exposes only `token` / `error`.
+3. Versioned answer streaming uses explicit `done` and `error` events.
 4. Explicit empty, loading, reconnecting, cancelled, failed, and complete UI states.
 5. Contract tests shared as fixtures between the two repositories.
 6. Evaluation cases for numerical correctness, privacy, and unsupported questions.
@@ -160,7 +162,7 @@ Not in v0.1:
 
 ## 2026-10-07 source review and proposed v1 fixtures
 
-See [v1 contract draft](contracts/runagent-v1/README.md) for field-by-field differences, draft-07 schemas, synthetic JSON/SSE fixtures, terminal events, safe errors, timeout/cancellation, manual retry and reconnect limits. Run `pnpm test:contracts` to validate these local examples. No v1 client or public entry is enabled; Java DTO adoption and cross-repository fixture tests are still prerequisites.
+See [v1 contract](contracts/runagent-v1/README.md) for field-by-field differences, draft-07 schemas, synthetic JSON/SSE fixtures, terminal events, safe errors, timeout/cancellation, manual retry and reconnect limits. Run `pnpm test:contracts` to validate these local examples. The production assistant uses versioned Chat, training and review contracts.
 
 v0.5 RAG is kept in separate Knowledge controllers/services. `QuestionAnswerAdvisor` is used by `KnowledgeQaService`, not globally by `RunAgentService`. RAG does not embed `activities.json` or conversation Memory. This source review confirms the separation of call paths; it does not claim a full v0.5 runtime regression or Knowledge API verification.
 

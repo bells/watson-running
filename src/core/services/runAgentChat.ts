@@ -70,12 +70,125 @@ export class ChatError extends Error {
   }
 }
 
+export type ChatDeltaListener = (_text: string) => void;
+export const CHAT_STREAM_ACCEPT = 'text/event-stream, application/json';
+
+export function isChatStream(response: Response) {
+  return (
+    response.headers
+      .get('Content-Type')
+      ?.split(';', 1)[0]
+      .trim()
+      .toLowerCase() === 'text/event-stream'
+  );
+}
+
+export function chatStatusError(
+  status: number,
+  requestId?: string,
+  conversation = false
+) {
+  if (status === 401) return new ChatError('unauthorized', requestId);
+  if (conversation && status === 404)
+    return new ChatError('conversationMissing', requestId);
+  if (status === 429 || (conversation && status === 409))
+    return new ChatError('rateLimited', requestId);
+  if (status === 504) return new ChatError('timeout', requestId);
+  return new ChatError('http', requestId);
+}
+
+export async function readChatStream(
+  response: Response,
+  signal: AbortSignal,
+  onDelta?: ChatDeltaListener,
+  conversation = false
+): Promise<unknown> {
+  const requestId = readChatRequestIdHeader(response);
+  const invalid = () => new ChatError('invalid', requestId);
+  if (!response.body) throw invalid();
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const maxEventLength = 256 * 1024;
+  const cancel = () => void reader.cancel().catch(() => {});
+  signal.addEventListener('abort', cancel, { once: true });
+  let pending = '';
+  let skipLeadingLf = false;
+  let event = '';
+  let data = '';
+
+  try {
+    signal.throwIfAborted();
+    for (;;) {
+      const chunk = await reader.read();
+      signal.throwIfAborted();
+      if (chunk.done) throw invalid();
+
+      const decoded = decoder.decode(chunk.value, { stream: true });
+      if (!decoded) continue;
+      // Consume CR immediately and skip its LF if CRLF was split across chunks.
+      const text: string =
+        pending +
+        (skipLeadingLf && decoded.startsWith('\n')
+          ? decoded.slice(1)
+          : decoded);
+      skipLeadingLf = text.endsWith('\r');
+      const lines = text.split(/\r\n|\r|\n/);
+      pending = lines.pop() ?? '';
+
+      for (const line of lines) {
+        if (line) {
+          if (line.startsWith('event:')) event = line.slice(6).trim();
+          if (line.startsWith('data:')) {
+            data += line.slice(5).replace(/^ /, '') + '\n';
+            if (data.length > maxEventLength) throw invalid();
+          }
+          continue;
+        }
+        if (
+          data &&
+          (event === 'delta' || event === 'done' || event === 'error')
+        ) {
+          let value: unknown;
+          try {
+            value = JSON.parse(data);
+          } catch {
+            throw invalid();
+          }
+          if (event === 'done') return value;
+          if (!value || typeof value !== 'object') throw invalid();
+          if (event === 'delta') {
+            if (!('text' in value) || typeof value.text !== 'string')
+              throw invalid();
+            onDelta?.(value.text);
+          } else {
+            if (!('status' in value) || typeof value.status !== 'number')
+              throw invalid();
+            throw chatStatusError(
+              value.status,
+              readChatRequestId(value) ?? requestId,
+              conversation
+            );
+          }
+        }
+        event = '';
+        data = '';
+      }
+      if (pending.length > maxEventLength) throw invalid();
+    }
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    cancel();
+  }
+}
+
 export async function requestChat(
   request: ChatRequest,
   signal: AbortSignal,
   timeoutMs = CHAT_TIMEOUT_MS,
   accessToken?: string,
-  publicApi = false
+  publicApi = false,
+  onDelta?: ChatDeltaListener
 ): Promise<ChatResponse> {
   const message = request.message.trim();
   const versioned = publicApi || accessToken !== undefined;
@@ -102,6 +215,7 @@ export async function requestChat(
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
+    if (versioned && onDelta) headers.Accept = CHAT_STREAM_ACCEPT;
     if (accessToken !== undefined)
       headers.Authorization = `Bearer ${accessToken}`;
     const context = versioned ? request.context : undefined;
@@ -125,13 +239,14 @@ export async function requestChat(
         const error: unknown = await response.json().catch(() => null);
         requestId = readChatRequestId(error);
       }
-      if (versioned && response.status === 401)
-        throw new ChatError('unauthorized', requestId);
-      if (versioned && response.status === 429)
-        throw new ChatError('rateLimited', requestId);
-      throw new ChatError('http', requestId);
+      throw versioned
+        ? chatStatusError(response.status, requestId)
+        : new ChatError('http');
     }
-    const data: unknown = await response.json().catch(() => null);
+    const data: unknown =
+      versioned && isChatStream(response)
+        ? await readChatStream(response, controller.signal, onDelta)
+        : await response.json().catch(() => null);
     const bodyRequestId = versioned ? readChatRequestId(data) : undefined;
     if (
       typeof data !== 'object' ||

@@ -1,6 +1,6 @@
 # RunAgent v1 契约
 
-版本化 Chat、训练统计和复盘使用同一组路径。启用公开访问后，访客省略 Authorization；站主发送服务端颁发的 Bearer 令牌。Agent 和 SSE 部分描述协议草案。目录中的 JSON Schema 和合成 fixtures 用于契约测试。
+版本化 Chat、训练统计和复盘使用同一组路径。启用公开访问后，访客省略 Authorization；站主发送服务端颁发的 Bearer 令牌。Agent 部分描述协议草案。目录中的 JSON Schema 和合成 fixtures 用于契约测试。
 
 ## 运行建议与依据
 
@@ -42,25 +42,21 @@
 | Agent `conversationId` / `executionId`      | 服务端返回非空 ID                                        | 当前已有；executionId 用于执行关联，不能用作调用授权                                                                                            |
 | Agent `toolCallCount`                       | 非负整数                                                 | 当前已有；大于零只证明存在 Tool 调用，不能证明所有数字有依据                                                                                    |
 | Agent `content`                             | 非空、不可信文本                                         | 当前已有；无结构化证据字段，未来证据展示需独立设计                                                                                              |
-| `POST /api/v1/chat/stream`                  | JSON `{message}`；fetch 流，避免把问题放入 URL           | 当前为 `GET /api/chat/stream?message=...`，使用字符串 SSE                                                                                       |
-| Stream `type`                               | `token` / `complete` / `error`，对应 SSE event name      | 当前只有 `token` / `error`，无 complete                                                                                                         |
-| Stream `requestId`                          | 所有事件属于同一个请求                                   | 当前没有                                                                                                                                        |
-| Stream `sequence`                           | 从 0 起连续递增，SSE id 是当前流内 sequence              | 当前没有 ID、顺序或去重声明                                                                                                                     |
-| Token `content`                             | 非空文本片段                                             | 当前 token data 是原始字符串，草案为 JSON                                                                                                       |
-| Complete                                    | 只带 type/requestId/sequence，一次且最后                 | 当前正常流仅关闭连接，无法区分正常完成与中途断开                                                                                                |
-| Error `code` / `message`                    | 稳定枚举与安全文案，一次且最后；保留已接收片段           | 当前流内 error 只含安全字符串；REST 已有结构化 code                                                                                             |
 | HTTP Error `requestId` / `code` / `message` | 请求关联 ID、稳定枚举、安全文案                          | 当前 `{timestamp,status,code,message,path}`；已有 `INVALID_REQUEST`、`AI_SERVICE_ERROR`、`AGENT_TIMEOUT`、`AGENT_TOOL_LIMIT` 等，但无 requestId |
 
 对应 `.schema.json` 声明每个字段及额外字段拒绝规则。JSON 与 SSE fixtures 全为自创问题、普通知识与 `synthetic-*` 标识，不含真实统计。采用 JSON Schema draft-07，使用现有 ESLint 开发依赖的 Ajv 校验：`pnpm test:contracts`。这是一条本地样例检查入口；后续后端须复制同一 fixtures 并以 Java 测试确认才算双仓库契约就绪。
 
-## 生命周期与可靠性
+## 聊天流式响应
 
-- HTTP 校验/认证失败在流开启前返回相应状态码与 error schema；流开启后以 terminal error 结束，不能再改 HTTP 状态码。`complete` 与 `error` 互斥，terminal 后不得再发 token。
-- token 按 requestId 与 sequence 处理。同一序号且内容相同可忽略；同序号不同内容、跳号或 requestId 改变都视为协议错误。无 terminal 的 EOF 视为中断，保留部分回答并明确未完成。
-- 草案第一阶段**不支持续传**，不承诺 `Last-Event-ID` replay。断线后只允许用户手动发起新请求，不把新流拼到旧回答。需要续传时另行定义事件保留时间、授权、过期错误和 replay 测试。
-- 保留前端 60 秒整次请求时限（包含响应体读取）；取消/关闭使浏览器 AbortSignal 生效、拒绝迟到结果。服务端及供应商是否停止执行和计费需要后端实测，前端不作保证。
-- 无自动重试。用户手动重试创建新请求；Agent 可能已经写入 Memory，不承诺幂等或 exactly-once。服务端要提供幂等键后才能改变此行为。
-- HTTP `401/403` 不重试模型请求；`400` 要求修正输入；`502/503/504` 允许稍后手动重试。浏览器不解析异常文本或显示供应商错误详情。
+`POST /api/v1/chat` 和 `POST /api/v1/conversations/{id}/turns` 接收原来的 JSON 请求。客户端发送 `Accept: text/event-stream, application/json`，并根据响应 Content-Type 选择 SSE 或 JSON。旧服务返回 JSON 时同一请求可直接读取。
+
+| SSE 事件 | JSON payload | 语义 |
+| --- | --- | --- |
+| `delta` | `{"text":"…"}` | 临时回答片段，按到达顺序追加 |
+| `done` | 聊天响应或完整站主轮次 | 最终文本、依据及请求 ID。站主轮次已保存，重试可返回原轮次 |
+| `error` | `{status,requestId,code,message}` | 流开启后发生的错误，浏览器按状态映射安全提示 |
+
+首个 SSE 注释用于刷新响应头。鉴权和请求校验失败在流开启前返回 HTTP JSON 错误。请求 ID 可从 `X-Request-Id` 读取，站主重放轮次以 `done` 中的原始请求 ID 为准。需要先验证引用或数值的回答可直接发送 `done`。一次流以 `done` 或 `error` 结束。连接中断、失败或取消时，浏览器丢弃临时文本。浏览器在 60 秒内等候完整响应，站主手动重试复用轮次 ID。SSE 暂无断点续传或自动重发。
 
 ## 身份与上线条件
 
