@@ -8,7 +8,8 @@
 - 跨主题配置、类型、i18n、数据与通用 Hook 放在 `core/`。`config.ts`、`types.ts`、`hooks/` 中的兼容导出应继续指向共享实现。
 - Classic 的入口、路由、地图和筛选逻辑位于 `themes/classic/`；Dashboard 入口位于 `themes/dashboard/`，其主要展示组件在 `components/`。修改共享组件前检查实际调用方。
 - 新增主题先读 [主题文档](../docs/theme-system.md)，不要将 Classic 的多页路由或全局样式直接引入其他主题。
-- `bells/run-agent` 是对应后端。接入时先核对后端实际接口，再定义 TypeScript 请求、响应和 SSE 事件；前端负责加载、取消、重连与错误反馈，服务端凭据和业务逻辑留在后端。当前活动 JSON 加载不等于已完成后端接入。
+- RunAgent 客户端在 `core/services/`，对话状态在 `core/hooks/useRunAgentChat.ts`。改动前核对 RunAgent 接口与 [v1 契约](../docs/contracts/runagent-v1/README.md)，保持 TypeScript 请求、响应和 SSE 事件对称。
+- `delta` 只更新草稿。收到 `done` 后才保存访客轮次，错误、流中断或取消时清除草稿。站主重试时复用 `clientTurnId`，重放保留原请求 ID。日期、范围授权、统计计算和模型选择由服务端负责。
 - 通用功能优先复用已有依赖；新增第三方库时核实维护状态、React 19 兼容性和体积。复杂计算放入纯函数或 Hook，新代码不用 `any`。
 
 ## 数据与隐私
@@ -32,4 +33,4 @@ pnpm run build
 - 修改共享层或主题注册时分别以 `theme_preset: classic` 和 `theme_preset: dashboard` 构建；切换前保存原配置，结束后仅恢复本次临时修改，保留用户已有配置。
 - 改路由或资产 URL 时分别用 `PATH_PREFIX=/` 和 `PATH_PREFIX=/watson-running` 构建，并在预览中验证首页、`/summary`、直接访问、刷新和静态资源路径。
 - 改筛选、统计或地图时补充针对性测试；浏览器检查覆盖桌面/窄屏、亮/暗主题、键盘/触摸、地图联动、瓦片失败和隐私模式。构建成功不能证明外部地图服务可用。
-- 本仓库尚无独立前端单测命令，不要报告不存在的测试通过。新增测试需提供可重复执行的入口，交付时明确真实执行范围。
+- 助手回归入口为 `pnpm test:chat`、`pnpm test:training`、`pnpm test:contracts`。浏览器会话用 `pnpm test:chat:history`。合成响应覆盖客户端行为，线上验收另记实际端点和结果。

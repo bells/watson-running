@@ -30,7 +30,8 @@
 - 上述是 remote 的角色约定，不代表每个 checkout 都已配置全部 remote；先以 `git remote -v` 核实，不因缺少历史 remote 自动添加或迁移。
 - 当前运动数据页面使用静态数据链路。Python 负责同步、清洗和生成运动数据，React/Vite 把生成结果作为静态资源发布；页面通过构建产物 URL 加载 JSON，本仓库不包含运行时业务后端。
 - 历史来源与 Watson 的个性化改动长期共存。研究历史实现或重构时，先查 Git 历史和实际差异，保留个人数据、文案、地图设置、隐私处理与页面定制。
-- `bells/run-agent` 是 Watson Running 对应的独立后端仓库。Classic 已实现仅开发环境可见的 `/api/chat` 单轮聊天；版本化 REST / SSE 与数据接入仍为后续规划。Java 21、Spring Boot、Spring AI、Agent、Memory、RAG、MCP 与 Evaluation 归属后端，不要合并进本仓库。
+- `bells/run-agent` 是独立后端。Classic 和 Dashboard 的助手经 Vercel 同源路由访问 `/api/v1/chat`、训练统计及站主会话，Classic 的复盘入口也是版本化接口。普通本地开发仍用 `/api/chat`。RunAgent 负责模型、日期与对象解析、证据和权限；Running MCP Server 负责公开与私有统计快照。
+- 访客历史在 IndexedDB 保存完整成功轮次。站主历史由 RunAgent 存在 SQLite，令牌只留在页面内存。对话可按 `requestId` 排查，开发接口与旧记录可能没有 ID。
 - 涉及后端接口时先阅读 `run-agent` 的协作说明、实际接口与契约，再实现对应 TypeScript 客户端；不要把本文中的规划当作后端已实现接口，也不要在前端另建平行后端。
 
 ## 核心数据流
@@ -59,7 +60,7 @@
 - `src/themes/classic/`：Watson 当前使用的旧版多页面主题。`pages/index.tsx` 负责筛选和地图联动，`pages/total.tsx` 对应 `/summary`，地图、列表、年份与地区统计都在该主题目录内。
 - `src/themes/classic/utils/const.ts`：Classic 的地图供应商、隐私、单位和展示开关；真实瓦片加载仍依赖网络和供应商可用性。
 - `docs/theme-system.md`：主题扩展边界和新增主题流程。
-- `docs/run-agent-integration.md`：对应后端 RunAgent 的仓库职责、当前开发聊天接入、后续 REST/SSE 规划与隐私边界。
+- `docs/run-agent-integration.md`：生产 REST/SSE、开发入口、会话存储及发布验证。字段和样例见 `docs/contracts/runagent-v1/README.md`。
 - `docs/repository-independence.md`：独立仓库的 remote、分支、Secrets 与部署迁移约定。
 - `run_page/`：数据源适配器、数据库、格式转换及 SVG 生成器。
 - `run_page/tui/`：Textual 本地活动浏览器，读取生成的活动 JSON；`data.py` 负责数据解析与聚合，`app.py` 负责交互，`braille.py` 负责终端轨迹绘制。
@@ -141,7 +142,7 @@ ruff check .
 
 - CI 用隔离测试验证私有数据路径，不运行真实 GPX 导入；本地仍不要把 `gpx_sync.py` 当作只读测试。
 - TUI 的自动化回归入口是 `python3 -m unittest test_tui_app`，使用临时 JSON 和 Textual `run_test()`；`test_real.py` 和 `test_tui.py` 是交互调试脚本，不能代替自动化测试结果。
-- 仓库当前没有独立的前端单元测试套件。涉及筛选、统计、地图、主题、动画或数据生成时，应补充针对性测试；修改共享层或主题注册时，至少分别用 `theme_preset: classic` 和 `theme_preset: dashboard` 构建，之后恢复用户配置。无法自动覆盖的浏览器/地图行为要明确说明手工验证边界。
+- RunAgent 客户端可用 `pnpm test:chat`、`pnpm test:training`、`pnpm test:contracts` 和 `pnpm test:chat:history` 做合成回归。涉及筛选、统计、地图、主题、动画或数据生成时，选用对应针对性测试；修改共享层或主题注册时，至少分别用 `theme_preset: classic` 和 `theme_preset: dashboard` 构建，之后恢复用户配置。无法自动覆盖的浏览器/地图行为要明确说明手工验证边界。
 - 只改文档时至少运行 `git diff --check`；改前端运行 check、非修复型 ESLint 和 build；改 Python 运行 Black、Ruff 与相关脚本的最小安全测试；改数据管道需额外审计生成 diff。
 
 ## Git 与交付

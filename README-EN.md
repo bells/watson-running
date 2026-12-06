@@ -30,7 +30,8 @@ flowchart TB
 
 - **Activity pages** load static assets bundled with the frontend. Source data changes require regeneration and a new build. The original database and tracks live outside the repository under `RUNNING_DATA_DIR`. [Private data and publishing](docs/private-running-data.md)
 - **Assistant requests** go to RunAgent through same-origin routes. Visitor statistics use a separate snapshot derived from published activities. The owner token grants access to the private snapshot. Reviews use numeric evidence derived from published activities, and visitor reviews are limited to allowlisted activity IDs. [Integration guide](docs/run-agent-integration.md)
-- **Conversation history** automatically saves successful guest turns in the current browser's IndexedDB when enabled. Guests can choose a temporary conversation before the first reply. Owner conversations are stored in RunAgent's SQLite and can resume on another device with the owner token. The token stays in page memory.
+- **Chat and sources** use SSE or JSON on `POST /api/v1/chat`. Ask about historical mileage, weather, running books, or public races. Verified totals, citations, and elite entry lists appear in the completed answer.
+- **Conversation history** automatically saves successful guest turns in the current browser's IndexedDB when enabled. Guests can choose a temporary conversation before the first reply. Owner conversations are stored in RunAgent's SQLite and can resume on another device with the owner token. The token stays in page memory. Copy a request ID or share the conversation as Markdown when reporting a problem.
 - **Weather city** can be suggested by the same-origin `/api/visitor-city` endpoint using IP geolocation. Visitors can edit it manually or use browser geolocation to refine it. RunAgent receives the city and relevant time parameters when the weather request is submitted.
 
 ## Local development
