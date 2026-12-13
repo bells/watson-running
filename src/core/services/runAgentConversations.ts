@@ -1,3 +1,4 @@
+import { isQuestionTime } from '../chatTime';
 import {
   CHAT_STREAM_ACCEPT,
   CHAT_TIMEOUT_MS,
@@ -21,6 +22,7 @@ export interface ConversationSummary {
 
 export interface ChatTurn {
   id: string;
+  askedAt?: number;
   question: string;
   answer: string;
   requestId?: string;
@@ -95,6 +97,10 @@ function readTurn(value: unknown): ChatTurn {
     throw new ChatError('invalid', requestId);
   return {
     id: value.id,
+    askedAt:
+      'askedAt' in value && isQuestionTime(value.askedAt)
+        ? value.askedAt
+        : undefined,
     question: value.question,
     answer: value.answer,
     requestId,
@@ -174,6 +180,7 @@ export const ownerConversations = {
     id: string,
     request: Pick<ChatRequest, 'message' | 'context'> & {
       clientTurnId: string;
+      askedAt?: number;
       create: boolean;
     },
     signal: AbortSignal,

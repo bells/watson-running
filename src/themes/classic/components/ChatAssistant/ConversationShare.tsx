@@ -1,15 +1,16 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ChatTurn } from '@core/services/runAgentConversations';
+import { questionTime } from '@core/chatTime';
 import styles from './style.module.css';
 
-function CopyChatText({
+export function CopyChatText({
   text,
   label,
   ariaLabel,
   onFailure,
 }: {
   text: string;
-  label: string;
+  label: ReactNode;
   ariaLabel?: string;
   onFailure?: () => void;
 }) {
@@ -27,7 +28,12 @@ function CopyChatText({
 
   return (
     <>
-      <button type="button" aria-label={ariaLabel} onClick={() => void copy()}>
+      <button
+        type="button"
+        title={ariaLabel}
+        aria-label={ariaLabel}
+        onClick={() => void copy()}
+      >
         {label}
       </button>
       <span role="status">{status}</span>
@@ -49,6 +55,11 @@ export function ChatRequestId({ requestId }: { requestId: string }) {
   );
 }
 
+function timePrefix(askedAt?: number) {
+  const text = questionTime(askedAt);
+  return text ? `[${text}] ` : '';
+}
+
 function quote(text: string) {
   return text
     .split(/\r\n?|\n/)
@@ -61,24 +72,36 @@ function requestLine(id?: string) {
 }
 
 export default function ConversationShare({
+  single,
   sessionId,
   turns,
   failure,
 }: {
+  single?: boolean;
   sessionId?: string;
   turns: ChatTurn[];
-  failure: { message: string; question?: string; requestId?: string } | null;
+  failure: {
+    message: string;
+    question?: string;
+    askedAt?: number;
+    requestId?: string;
+  } | null;
 }) {
   const previewRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    if (single) previewRef.current?.focus();
+  }, [single]);
   const sections = [
-    '# Watson Running · RunAgent 会话',
+    single
+      ? '# Watson Running · RunAgent 问答'
+      : '# Watson Running · RunAgent 会话',
     ...(sessionId ? [`会话 ID: \`${sessionId}\``] : []),
-    ...turns.map(({ question, answer, requestId }, index) =>
+    ...turns.map(({ question, answer, requestId, askedAt }, index) =>
       [
-        `## 第 ${index + 1} 轮`,
+        ...(single ? [] : [`## 第 ${index + 1} 轮`]),
         requestLine(requestId),
-        `**用户**\n\n${quote(question)}`,
-        `**助手**\n\n${quote(answer)}`,
+        `**${timePrefix(askedAt)}你**\n\n${quote(question)}`,
+        `**AI 跑步助手**\n\n${quote(answer)}`,
       ].join('\n\n')
     ),
   ];
@@ -87,7 +110,7 @@ export default function ConversationShare({
       [
         '## 最近一次失败',
         requestLine(failure.requestId),
-        `**用户**\n\n${quote(failure.question)}`,
+        `**${timePrefix(failure.askedAt)}你**\n\n${quote(failure.question)}`,
         `**错误**\n\n${quote(failure.message)}`,
       ].join('\n\n')
     );
@@ -95,7 +118,9 @@ export default function ConversationShare({
 
   return (
     <div className={styles.shareContent}>
-      <label htmlFor="runagent-share-preview">会话分享内容</label>
+      <label htmlFor="runagent-share-preview">
+        {single ? '单轮分享内容' : '会话分享内容'}
+      </label>
       <textarea
         id="runagent-share-preview"
         ref={previewRef}
@@ -105,7 +130,7 @@ export default function ConversationShare({
       <div className={styles.shareActions}>
         <CopyChatText
           text={text}
-          label="复制会话"
+          label={single ? '复制本轮' : '复制会话'}
           onFailure={() => {
             previewRef.current?.focus();
             previewRef.current?.select();

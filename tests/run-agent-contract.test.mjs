@@ -205,3 +205,22 @@ test('public v1 contracts allow bounded context and projected evidence', () => {
     false
   );
 });
+
+test('owner SSE turns accept optional millisecond timestamps', () => {
+  const data = {
+    id: '00000000-0000-0000-0000-000000000001',
+    question: '问题',
+    answer: '回答',
+  };
+  const validate = validators['stream-event'];
+  assert.ok(validate({ event: 'done', data }));
+  assert.ok(
+    validate({ event: 'done', data: { ...data, askedAt: 1700000000000 } })
+  );
+  for (const askedAt of [null, 0, -1, 1.5, '123', 253402300800000]) {
+    assert.equal(
+      validate({ event: 'done', data: { ...data, askedAt } }),
+      false
+    );
+  }
+});

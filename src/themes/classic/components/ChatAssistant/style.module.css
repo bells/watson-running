@@ -186,17 +186,73 @@
 }
 
 .user {
-  margin-left: 2rem;
-  padding: 0.75rem 1rem;
+  margin-left: 12%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.375rem;
+}
+
+.user .content {
+  max-width: 100%;
+  padding: 0.625rem 1rem;
   border-radius: 12px 12px 2px 12px;
   background: var(--running-surface-raised);
 }
 
-.role {
-  margin-bottom: 0.5rem;
+.user time,
+.answerActions {
   font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--running-accent);
+  color: var(--running-muted);
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 641px) {
+  .user:not(:hover):not(:focus-within) time {
+    opacity: 0;
+  }
+}
+
+.answerActions {
+  display: flex;
+  align-items: center;
+  margin: 0.375rem 0 0 -0.5rem;
+  flex-wrap: wrap;
+}
+
+.answerActions svg {
+  width: 18px;
+  height: 18px;
+  margin: auto;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.answerActions > span {
+  order: 1;
+}
+.more {
+  position: relative;
+}
+.idPanel {
+  position: absolute;
+  z-index: 2;
+  bottom: 100%;
+  left: -4rem;
+  width: min(12rem, 60vw);
+  padding: 0.25rem;
+  border: 1px solid var(--running-border);
+  border-radius: 10px;
+  background: var(--running-surface);
+  box-shadow: 0 4px 16px #0002;
+  overflow-wrap: anywhere;
+}
+.idPanel button {
+  width: 100%;
+}
+.idPanel code {
+  user-select: all;
 }
 
 .content {

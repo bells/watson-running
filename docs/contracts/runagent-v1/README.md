@@ -17,9 +17,11 @@
 | 接口                                    | 响应或请求                                                                                                                 |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/conversations`             | 按最近活动返回 `[{id,title,updatedAt}]`，时间为 Unix 毫秒                                                                  |
-| `GET /api/v1/conversations/{id}`        | 返回按时间排列的 `[{id,question,answer,requestId?,evidence?}]`                                                                        |
-| `POST /api/v1/conversations/{id}/turns` | 请求 `{clientTurnId,create,message,context?}`，返回已保存轮次。首轮用 `create:true`，后续用 `false`。重试复用 `clientTurnId` 并保留原请求 ID |
+| `GET /api/v1/conversations/{id}`        | 返回按时间排列的 `[{id,question,answer,askedAt?,requestId?,evidence?}]`                                                                        |
+| `POST /api/v1/conversations/{id}/turns` | 请求 `{clientTurnId,create,message,askedAt?,context?}`，返回已保存轮次。首轮用 `create:true`，后续用 `false`。重试复用 `clientTurnId` 并保留原请求 ID |
 | `DELETE /api/v1/conversations/{id}`     | 返回 `204`。后续读取或续聊返回 `404`                                                                                       |
+
+`askedAt` 为首次发送时的 Unix 毫秒整数（1 至 253402300799999），只用于展示。站主轮次在普通响应、SSE `done` 和历史详情中返回首次保存的值，幂等重放不覆盖。旧轮次缺失时省略。发布时先升级 RunAgent，再发布前端。
 
 ## 训练统计
 

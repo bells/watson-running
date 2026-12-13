@@ -22,6 +22,9 @@ import {
 } from '../RunningAdvice';
 import { useSuggestedCity } from '../RunningAdvice/useSuggestedCity';
 import { useDeviceCity } from '../RunningAdvice/useDeviceCity';
+import AnswerActions from './AnswerActions';
+import { questionTime } from '@core/chatTime';
+import { useChatClock } from './useChatClock';
 import ConversationHistory from './ConversationHistory';
 import ConversationShare, { ChatRequestId } from './ConversationShare';
 import { useConversationScroll } from './useConversationScroll';
@@ -70,6 +73,8 @@ export default function ChatAssistant({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const composingRef = useRef(false);
   const [open, setOpen] = useState(false);
+  const now = useChatClock(open && !showTraining);
+  const [sharedId, setSharedId] = useState<string>();
   const [maximized, setMaximized] = useState(false);
   const [tool, setTool] = useState<AssistantTool | null>(null);
   const {
@@ -369,9 +374,13 @@ export default function ChatAssistant({
                 {canShare && (
                   <button
                     type="button"
-                    aria-expanded={tool === 'share'}
+                    aria-expanded={tool === 'share' && !sharedId}
                     aria-controls="runagent-tool-share"
-                    onClick={() => toggleTool('share')}
+                    onClick={() => {
+                      setSharedId(undefined);
+                      if (tool === 'share' && sharedId) setTool('share');
+                      else toggleTool('share');
+                    }}
                   >
                     分享会话
                   </button>
@@ -428,9 +437,15 @@ export default function ChatAssistant({
                 >
                   {tool === 'share' && (
                     <ConversationShare
-                      sessionId={chat.sessionId}
-                      turns={chat.turns}
-                      failure={chat.error}
+                      key={sharedId ?? 'all'}
+                      single={!!sharedId}
+                      sessionId={sharedId ? undefined : chat.sessionId}
+                      turns={
+                        sharedId
+                          ? chat.turns.filter((turn) => turn.id === sharedId)
+                          : chat.turns
+                      }
+                      failure={sharedId ? null : chat.error}
                     />
                   )}
                 </div>
@@ -504,9 +519,6 @@ export default function ChatAssistant({
                         }
                         aria-label={message.role === 'user' ? '你' : '助手'}
                       >
-                        <p className={styles.role} data-message-heading>
-                          {message.role === 'user' ? '你' : 'AI 跑步助手'}
-                        </p>
                         <div className={styles.content} data-message-body>
                           {message.role === 'assistant' ? (
                             <Suspense fallback={<p>{message.content}</p>}>
@@ -519,16 +531,22 @@ export default function ChatAssistant({
                         {message.role === 'assistant' && (
                           <RunningEvidenceDetails evidence={message.evidence} />
                         )}
-                        {message.requestId && (
-                          <ChatRequestId requestId={message.requestId} />
+                        {message.role === 'user' ? (
+                          <QuestionTime askedAt={message.askedAt} now={now} />
+                        ) : (
+                          <AnswerActions
+                            answer={message.content}
+                            requestId={message.requestId}
+                            onShare={() => {
+                              setSharedId(message.turnId);
+                              setTool('share');
+                            }}
+                          />
                         )}
                       </article>
                     ))}
                     {chat.partialAnswer && (
                       <article className={styles.assistant} aria-label="助手">
-                        <p className={styles.role} data-message-heading>
-                          AI 跑步助手
-                        </p>
                         <div className={styles.content} data-message-body>
                           <p className={styles.question}>
                             {chat.partialAnswer}
@@ -760,5 +778,19 @@ export default function ChatAssistant({
         </div>
       </dialog>
     </>
+  );
+}
+
+function QuestionTime({ askedAt, now }: { askedAt?: number; now: number }) {
+  const label = questionTime(askedAt, now);
+  if (!label || !askedAt) return null;
+  return (
+    <time
+      tabIndex={0}
+      dateTime={new Date(askedAt).toISOString()}
+      title={questionTime(askedAt) + ' 北京时间'}
+    >
+      {label}
+    </time>
   );
 }

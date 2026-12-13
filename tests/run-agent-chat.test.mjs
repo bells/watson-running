@@ -268,3 +268,28 @@ test('rejects incomplete streams and maps terminal errors without accepting part
     );
   }
 });
+
+test('question times use Beijing calendar boundaries and omit unknown timestamps', async () => {
+  const { questionTime } = await import(
+    tsModule(new URL('../src/core/chatTime.ts', import.meta.url))
+  );
+  const midnight = Date.parse('2026-12-31T16:00:00Z');
+  assert.equal(questionTime(midnight), '2027-01-01 00:00');
+  assert.equal(questionTime(midnight, midnight), '今天 00:00');
+  assert.equal(questionTime(midnight - 1, midnight), '昨天 23:59');
+  const summer = Date.parse('2026-08-09T07:38:00Z');
+  assert.equal(questionTime(summer, midnight - 1), '8月9日 15:38');
+  assert.equal(questionTime(summer, midnight), '2026年8月9日 15:38');
+  for (const value of [
+    undefined,
+    null,
+    0,
+    -1,
+    1.5,
+    Infinity,
+    '123',
+    253402300800000,
+  ]) {
+    assert.equal(questionTime(value, midnight), '');
+  }
+});

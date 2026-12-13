@@ -12,7 +12,7 @@ import {
 import { guestConversations } from '../services/runAgentGuestHistory';
 import type { RunningAdviceContext } from '../services/runAgentEvidence';
 
-type DraftTurn = Pick<ChatTurn, 'id' | 'question'>;
+type DraftTurn = Pick<ChatTurn, 'id' | 'question' | 'askedAt'>;
 interface Session {
   id?: string;
   turns: ChatTurn[];
@@ -22,6 +22,7 @@ interface Session {
 interface ChatFailure {
   message: string;
   question?: string;
+  askedAt?: number;
   requestId?: string;
 }
 
@@ -46,9 +47,12 @@ export function useRunAgentChat(
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyRevision, setHistoryRevision] = useState(0);
   const activeRef = useRef<AbortController | null>(null);
-  const retryRef = useRef<{ id: string; key: string; turnId: string } | null>(
-    null
-  );
+  const retryRef = useRef<{
+    id: string;
+    key: string;
+    turnId: string;
+    askedAt: number;
+  } | null>(null);
 
   if (previousToken !== accessToken) {
     setPreviousToken(accessToken);
@@ -236,9 +240,10 @@ export function useRunAgentChat(
     const retry = retryRef.current?.key === key ? retryRef.current : null;
     const id = session.id ?? retry?.id ?? crypto.randomUUID();
     const turnId = retry?.turnId ?? crypto.randomUUID();
-    retryRef.current = { id, key, turnId };
+    const askedAt = retry?.askedAt ?? Date.now();
+    retryRef.current = { id, key, turnId, askedAt };
     const controller = start('send');
-    setUnsent({ id: turnId, question: message });
+    setUnsent({ id: turnId, askedAt, question: message });
     setPartialAnswer('');
     setError(null);
     const onDelta = (text: string) => {
@@ -251,7 +256,7 @@ export function useRunAgentChat(
         turn = await ownerConversations.send(
           ownerToken,
           id,
-          { message, context, clientTurnId: turnId, create },
+          { message, context, clientTurnId: turnId, askedAt, create },
           controller.signal,
           onDelta
         );
@@ -270,6 +275,7 @@ export function useRunAgentChat(
         );
         turn = {
           id: turnId,
+          askedAt,
           question: message,
           answer: response.content,
           requestId: response.requestId,
@@ -298,6 +304,7 @@ export function useRunAgentChat(
       if (activeRef.current !== controller) return;
       if (failure instanceof ChatError && failure.kind === 'cancelled') return;
       setError({
+        askedAt,
         question: message,
         message:
           failure instanceof ChatError ? failure.message : '发送失败，请重试。',
@@ -314,6 +321,7 @@ export function useRunAgentChat(
         id: turn.id + '-user',
         role: 'user' as const,
         content: turn.question,
+        askedAt: turn.askedAt,
         evidence: undefined,
         requestId: undefined,
       },
@@ -321,6 +329,7 @@ export function useRunAgentChat(
         id: turn.id + '-answer',
         role: 'assistant' as const,
         content: turn.answer,
+        turnId: turn.id,
         evidence: turn.evidence,
         requestId: turn.requestId,
       },
@@ -330,6 +339,7 @@ export function useRunAgentChat(
         id: unsent.id + '-user',
         role: 'user',
         content: unsent.question,
+        askedAt: unsent.askedAt,
         evidence: undefined,
         requestId: undefined,
       });

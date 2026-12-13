@@ -44,7 +44,7 @@ export function useConversationScroll(
     if (!list || followingRef.current) return;
     const edge = list.getBoundingClientRect();
     const blocks = list.querySelectorAll<HTMLElement>(
-      '[data-message-heading], [data-message-body] > *'
+      '[data-message-body] > *'
     );
     for (const block of blocks) {
       const { top, bottom, height } = block.getBoundingClientRect();

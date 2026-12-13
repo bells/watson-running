@@ -58,6 +58,7 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
         viewport: { width, height: 844 },
         hasTouch: width === 390,
         isMobile: width === 390,
+        timezoneId: 'America/Los_Angeles',
         colorScheme: width === 390 ? 'light' : 'dark',
         permissions: ['clipboard-read', 'clipboard-write'],
       });
@@ -172,10 +173,10 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
           }
           if (method === 'GET')
             return route.fulfill({ json: ownerHistory.get(id) });
-          const { clientTurnId, message, create } = route
+          const { clientTurnId, askedAt, message, create } = route
             .request()
             .postDataJSON();
-          ownerRequests.push({ clientTurnId, id, message, create });
+          ownerRequests.push({ clientTurnId, askedAt, id, message, create });
           const saved = ownerHistory
             .get(id)
             ?.find((turn) => turn.id === clientTurnId);
@@ -183,6 +184,7 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
           assert.equal(create, !ownerHistory.has(id));
           const turn = {
             id: clientTurnId,
+            askedAt,
             question: message,
             answer: '合成站主回答',
             requestId: `owner-${ownerRequests.length}`,
@@ -288,14 +290,43 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
         assert.equal(records[0].turns[0].requestId, 'mock-chat');
         const readClipboard = () =>
           page.evaluate(() => navigator.clipboard.readText());
-        await dialog
-          .getByRole('button', { name: '复制 requestId mock-chat' })
-          .click();
+        const time = dialog.locator('time').first();
+        assert.equal(
+          await time.getAttribute('datetime'),
+          new Date(records[0].turns[0].askedAt).toISOString()
+        );
+        assert.match(await time.textContent(), /^今天 \d{2}:\d{2}$/);
+        if (width > 640) {
+          await page.mouse.move(1, 1);
+          assert.equal(
+            await time.evaluate((el) => getComputedStyle(el).opacity),
+            '0'
+          );
+          await dialog
+            .getByRole('article', { name: '你', exact: true })
+            .hover();
+          assert.equal(
+            await time.evaluate((el) => getComputedStyle(el).opacity),
+            '1'
+          );
+          await page.mouse.move(1, 1);
+          await time.focus();
+        }
+        assert.equal(
+          await time.evaluate((el) => getComputedStyle(el).opacity),
+          '1'
+        );
+        await dialog.screenshot({ path: `/tmp/runagent-time-${width}.png` });
+        await dialog.getByRole('button', { name: '复制回答' }).click();
+        assert.equal(await readClipboard(), '合成访客回答');
+        await dialog.getByRole('button', { name: '更多', exact: true }).click();
+        await dialog.getByRole('button', { name: '复制请求 ID' }).click();
         assert.equal(await readClipboard(), 'mock-chat');
         const share = dialog.getByRole('button', { name: '分享会话' });
         await share.click();
         const preview = dialog.getByRole('textbox', { name: '会话分享内容' });
         const guestExport = await preview.inputValue();
+        assert.match(guestExport, /\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}\] 你/);
         assert.match(guestExport, /保存的半马问题/);
         assert.match(guestExport, /合成访客回答/);
         assert.match(guestExport, /requestId: `mock-chat`/);
@@ -361,10 +392,22 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
         await dialog.getByText('第一段继续聊', { exact: true }).waitFor();
         assert.equal(
           await dialog
-            .getByRole('button', { name: '复制 requestId mock-chat' })
+            .getByRole('button', { name: '更多', exact: true })
             .count(),
           2
         );
+        await dialog.getByRole('button', { name: '分享本轮' }).last().click();
+        const single = await dialog.getByLabel('单轮分享内容').inputValue();
+        assert.match(single, /第一段继续聊/);
+        assert.doesNotMatch(single, /保存的半马问题|会话 ID/);
+        await dialog.getByRole('button', { name: '复制本轮' }).click();
+        assert.equal(await readClipboard(), single);
+        await dialog.getByRole('button', { name: '分享会话' }).click();
+        assert.match(
+          await dialog.getByLabel('会话分享内容').inputValue(),
+          /保存的半马问题/
+        );
+        await dialog.getByRole('button', { name: '分享会话' }).click();
         await send(dialog, '接着问访客问题', '合成访客回答');
         assert.deepEqual(guestRequests.at(-1).history, [
           { role: 'user', content: '保存的半马问题' },
@@ -673,9 +716,12 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
           .getByRole('button', { name: '站主的半马问题', exact: true })
           .click();
         await dialog.getByText('合成站主回答', { exact: true }).waitFor();
-        await dialog
-          .getByRole('button', { name: '复制 requestId owner-1' })
-          .click();
+        assert.equal(
+          await dialog.locator('time').first().getAttribute('datetime'),
+          new Date(ownerRequests[0].askedAt).toISOString()
+        );
+        await dialog.getByRole('button', { name: '更多', exact: true }).click();
+        await dialog.getByRole('button', { name: '复制请求 ID' }).click();
         assert.equal(await readClipboard(), 'owner-1');
         await dialog.getByRole('button', { name: '分享会话' }).click();
         const ownerExport = await dialog

@@ -58,6 +58,11 @@
                   "type": "string",
                   "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                 },
+                "askedAt": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 253402300799999
+                },
                 "question": {
                   "type": "string",
                   "minLength": 1
