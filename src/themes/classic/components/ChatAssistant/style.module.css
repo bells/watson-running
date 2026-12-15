@@ -22,7 +22,7 @@
   --assistant-gutter: clamp(1.25rem, 2vw, 1.75rem);
   position: fixed;
   inset: 0 0 0 auto;
-  width: min(100%, clamp(33rem, 43vw, 42rem));
+  width: min(100%, clamp(37.5rem, 54vw, 53.5rem));
   height: 100dvh;
   max-width: 100%;
   max-height: 100dvh;
@@ -663,4 +663,40 @@
   width: 1rem;
   height: 1rem;
   accent-color: var(--running-accent);
+}
+
+@container assistant-panel (max-width: 600px) {
+  .composerTools {
+    flex-wrap: nowrap;
+    column-gap: 0.375rem;
+  }
+
+  .saveMode,
+  .composerActions {
+    flex-shrink: 0;
+    gap: 0.375rem;
+    margin-inline-start: auto;
+    white-space: nowrap;
+  }
+
+  .modeDetail,
+  .composerTools:has(.retrySave) .saveMode {
+    display: none;
+  }
+}
+
+@container assistant-panel (max-width: 379px) {
+  .composerTools,
+  .saveMode,
+  .composerActions {
+    column-gap: 0.25rem;
+  }
+
+  .composerTools .weatherToggle {
+    padding-inline: 0.25rem;
+  }
+
+  .saveDetail {
+    display: none;
+  }
 }

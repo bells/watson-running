@@ -633,6 +633,7 @@ export default function ChatAssistant({
                       <label className={styles.saveMode}>
                         <input
                           type="checkbox"
+                          aria-label="临时对话（不保存）"
                           checked={chat.temporary}
                           disabled={
                             chat.pending ||
@@ -644,22 +645,17 @@ export default function ChatAssistant({
                           }
                           aria-describedby="runagent-save-notice"
                         />
-                        临时对话（不保存）
+                        <span>
+                          临时对话
+                          <span className={styles.modeDetail}>（不保存）</span>
+                        </span>
                       </label>
                     )}
                     <div className={styles.composerActions}>
                       {chat.guest && (
                         <>
                           <p className={styles.composerNote} role="status">
-                            {chat.temporary
-                              ? '临时对话，仅保留在本页。'
-                              : chat.saving
-                                ? '正在保存至此浏览器…'
-                                : chat.guestSaved
-                                  ? '已自动保存在此浏览器'
-                                  : chat.hasCompletedTurn
-                                    ? '尚未保存在此浏览器'
-                                    : '自动保存在此浏览器'}
+                            <GuestSaveStatus chat={chat} />
                           </p>
                           {!chat.temporary &&
                             chat.hasCompletedTurn &&
@@ -667,6 +663,7 @@ export default function ChatAssistant({
                             !chat.saving && (
                               <button
                                 type="button"
+                                className={styles.retrySave}
                                 disabled={chat.pending || chat.historyBusy}
                                 onClick={() => void chat.saveGuest()}
                               >
@@ -777,6 +774,38 @@ export default function ChatAssistant({
           )}
         </div>
       </dialog>
+    </>
+  );
+}
+
+function GuestSaveStatus({
+  chat,
+}: {
+  chat: ReturnType<typeof useRunAgentChat>;
+}) {
+  if (chat.temporary) {
+    return (
+      <>
+        <span className={styles.modeDetail}>临时对话，</span>仅保留在本页。
+      </>
+    );
+  }
+  if (chat.saving) {
+    return (
+      <>
+        正在保存<span className={styles.saveDetail}>至此浏览器</span>…
+      </>
+    );
+  }
+  const status = chat.guestSaved
+    ? '已自动保存'
+    : chat.hasCompletedTurn
+      ? '尚未保存'
+      : '自动保存';
+  return (
+    <>
+      {status}
+      <span className={styles.saveDetail}>在此浏览器</span>
     </>
   );
 }

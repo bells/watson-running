@@ -39,6 +39,22 @@ async function assertComposerLayout(dialog) {
   assert.ok(sendBox.x + sendBox.width <= panelBox.x + panelBox.width);
 }
 
+async function assertSingleToolRow(dialog) {
+  const weather = dialog.getByRole('button', { name: /^天气设置/ });
+  const tools = weather.locator('..');
+  const row = await tools.boundingBox();
+  assert.ok(row.height <= 46, `Composer tools take ${row.height}px`);
+  assert.ok(
+    await tools.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth
+    )
+  );
+  for (const button of await tools.getByRole('button').all()) {
+    const box = await button.boundingBox();
+    assert.ok(box.height >= 44 && box.width >= 44);
+  }
+}
+
 test('Classic autosaves guest conversations and opens a fresh conversation after reload', async (t) => {
   process.env.VITE_RUN_AGENT_PUBLIC_API = 'true';
   process.env.VITE_RUN_AGENT_CHAT_HISTORY = 'true';
@@ -228,6 +244,7 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
           .getByRole('button', { name: '天气设置 · 深圳 · 现在' })
           .waitFor();
         await assertComposerLayout(dialog);
+        await assertSingleToolRow(dialog);
         const helpToggle = dialog.getByRole('button', {
           name: '说明',
           exact: true,
@@ -262,6 +279,7 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
           assert.equal((await dialog.boundingBox()).width, 390);
           await page.setViewportSize({ width: 320, height: 600 });
           await assertComposerLayout(dialog);
+          await assertSingleToolRow(dialog);
           assert.ok(
             await dialog.evaluate(
               (element) => element.scrollWidth <= element.clientWidth
@@ -434,6 +452,7 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
         await dialog
           .getByText('临时对话，仅保留在本页。', { exact: true })
           .waitFor();
+        await assertSingleToolRow(dialog);
         assert.equal((await guestSessions()).length, 2);
         await send(dialog, '临时对话也可以续聊', '合成访客回答');
         assert.deepEqual(guestRequests.at(-1).history, [
@@ -503,6 +522,7 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
         });
         await send(dialog, '存储失败时的问题', '合成访客回答');
         await dialog.getByText('尚未保存在此浏览器', { exact: true }).waitFor();
+        await assertSingleToolRow(dialog);
         assert.equal((await guestSessions()).length, 2);
         const beforeRetry = guestRequests.length;
         await page.evaluate(() => {
@@ -687,6 +707,7 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
           await dialog
             .getByRole('button', { name: '另存为新对话', exact: true })
             .waitFor();
+          await assertSingleToolRow(dialog);
           await send(dialog, '冲突后继续也不能覆盖', '合成访客回答');
           records = await guestSessions();
           assert.equal(records.length, 3);
@@ -851,7 +872,7 @@ test('Classic keeps long answers readable on a short desktop viewport', async (t
   const compact = await dialog.boundingBox();
   const reading = await transcript.boundingBox();
   const first = await opening.boundingBox();
-  assert.ok(compact.width >= 580 && compact.width <= 620);
+  assert.ok(compact.width >= 740 && compact.width <= 760);
   assert.ok(reading.height >= 420, `reading area was ${reading.height}px`);
   t.diagnostic(
     `Collapsed tools leave ${reading.height}px for reading at 1390 × 744`
