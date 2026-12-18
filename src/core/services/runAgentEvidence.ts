@@ -26,7 +26,16 @@ export interface KnowledgeEvidence {
   sources: { title: string; chapter?: string }[];
 }
 
+export interface DailyForecast {
+  date: string;
+  minTemperatureC?: number;
+  maxTemperatureC?: number;
+  maxPrecipitationProbability?: number;
+  maxWindKph?: number;
+}
+
 export interface WeatherEvidence {
+  dailyForecasts?: DailyForecast[];
   status: EvidenceStatus;
   city?: string;
   timezone?: string;
@@ -93,6 +102,41 @@ const weatherNumericFields = [
   'europeanAqi',
 ] as const;
 
+function readDailyForecasts(value: unknown): DailyForecast[] | undefined {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 2) return;
+  const days: DailyForecast[] = [];
+  for (const row of value) {
+    if (
+      !isObject(row) ||
+      typeof row.date !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(row.date) ||
+      !Number.isFinite(Date.parse(row.date)) ||
+      new Date(row.date).toISOString().slice(0, 10) !== row.date ||
+      (days.length && days[0].date >= row.date)
+    )
+      return;
+    const day: DailyForecast = { date: row.date };
+    for (const key of [
+      'minTemperatureC',
+      'maxTemperatureC',
+      'maxPrecipitationProbability',
+      'maxWindKph',
+    ] as const) {
+      const n = row[key];
+      if (typeof n !== 'number' || !Number.isFinite(n)) continue;
+      if (
+        key === 'maxPrecipitationProbability' &&
+        (!Number.isInteger(n) || n < 0 || n > 100)
+      )
+        continue;
+      if (key === 'maxWindKph' && n < 0) continue;
+      day[key] = n;
+    }
+    days.push(day);
+  }
+  return days;
+}
+
 export function readWeatherEvidence(
   value: unknown
 ): WeatherEvidence | undefined {
@@ -106,6 +150,10 @@ export function readWeatherEvidence(
     const entry = value[key];
     if (typeof entry === 'number' && Number.isFinite(entry))
       weather[key] = entry;
+  }
+  if (weather.status === 'READY') {
+    const days = readDailyForecasts(value.dailyForecasts);
+    if (days) weather.dailyForecasts = days;
   }
   return weather;
 }

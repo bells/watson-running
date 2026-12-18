@@ -1,3 +1,4 @@
+import { evidenceSections } from '@core/runningEvidenceDisplay';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ChatTurn } from '@core/services/runAgentConversations';
 import { questionTime } from '@core/chatTime';
@@ -67,6 +68,20 @@ function quote(text: string) {
     .join('\n');
 }
 
+function shareEvidence(evidence: ChatTurn['evidence']) {
+  return evidenceSections(evidence).map(
+    ({ title, summary, items, metrics, source }) => {
+      const lines = [
+        summary,
+        ...(items ?? []).map((item) => `- ${item}`),
+        ...(metrics ?? []).map(([label, value]) => `- ${label} ${value}`),
+        source && `天气数据来自 [${source.name}](${source.url})`,
+      ].filter(Boolean);
+      return `**${title}**\n\n${quote(lines.join('\n'))}`;
+    }
+  );
+}
+
 function requestLine(id?: string) {
   return id ? `requestId: \`${id}\`` : 'requestId: 未记录';
 }
@@ -96,12 +111,13 @@ export default function ConversationShare({
       ? '# Watson Running · RunAgent 问答'
       : '# Watson Running · RunAgent 会话',
     ...(sessionId ? [`会话 ID: \`${sessionId}\``] : []),
-    ...turns.map(({ question, answer, requestId, askedAt }, index) =>
+    ...turns.map(({ question, answer, requestId, askedAt, evidence }, index) =>
       [
         ...(single ? [] : [`## 第 ${index + 1} 轮`]),
         requestLine(requestId),
         `**${timePrefix(askedAt)}你**\n\n${quote(question)}`,
         `**AI 跑步助手**\n\n${quote(answer)}`,
+        ...shareEvidence(evidence),
       ].join('\n\n')
     ),
   ];

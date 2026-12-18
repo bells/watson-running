@@ -163,7 +163,39 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
                 },
               });
             return route.fulfill({
-              json: { requestId: 'mock-chat', content: '合成访客回答' },
+              json: {
+                requestId: 'mock-chat',
+                content: '合成访客回答',
+                evidence:
+                  body.message === '保存的半马问题'
+                    ? {
+                        knowledge: { status: 'NOT_REQUESTED', sources: [] },
+                        weather: { status: 'UNAVAILABLE' },
+                      }
+                    : {
+                        knowledge: {
+                          status: 'READY',
+                          sources: [
+                            { title: '合成跑步指南', chapter: '周末训练' },
+                          ],
+                        },
+                        weather: {
+                          status: 'READY',
+                          city: '深圳',
+                          timezone: 'Asia/Shanghai',
+                          dailyForecasts: [
+                            {
+                              date: '2026-12-19',
+                              minTemperatureC: 10,
+                              maxTemperatureC: 18,
+                              maxPrecipitationProbability: 0,
+                              maxWindKph: 12,
+                            },
+                            { date: '2026-12-20' },
+                          ],
+                        },
+                      },
+              },
             });
           }
           if (!url.pathname.startsWith('/api/v1/conversations'))
@@ -347,6 +379,8 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
         assert.match(guestExport, /\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}\] 你/);
         assert.match(guestExport, /保存的半马问题/);
         assert.match(guestExport, /合成访客回答/);
+        assert.match(guestExport, /天气依据[\s\S]*天气暂不可用。/);
+        assert.doesNotMatch(guestExport, /书籍来源/);
         assert.match(guestExport, /requestId: `mock-chat`/);
         await page.screenshot({ path: `/tmp/runagent-share-${width}.png` });
         await dialog.getByRole('button', { name: '复制会话' }).click();
@@ -414,9 +448,16 @@ test('Classic autosaves guest conversations and opens a fresh conversation after
             .count(),
           2
         );
+        await dialog.getByText(/2026-12-20.*暂无预报/).waitFor();
         await dialog.getByRole('button', { name: '分享本轮' }).last().click();
         const single = await dialog.getByLabel('单轮分享内容').inputValue();
         assert.match(single, /第一段继续聊/);
+        assert.match(single, /《合成跑步指南》 · 周末训练/);
+        assert.match(single, /深圳 · Asia\/Shanghai/);
+        assert.match(single, /2026-12-19.*10.*18.*0%.*12 km\/h/);
+        assert.match(single, /2026-12-20.*暂无预报/);
+        assert.match(single, /Open-Meteo/);
+        assert.doesNotMatch(single, /天气暂不可用/);
         assert.doesNotMatch(single, /保存的半马问题|会话 ID/);
         await dialog.getByRole('button', { name: '复制本轮' }).click();
         assert.equal(await readClipboard(), single);

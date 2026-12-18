@@ -1,3 +1,4 @@
+import { evidenceSections } from '@core/runningEvidenceDisplay';
 import { useId } from 'react';
 import type { RunningEvidence } from '@core/services/runAgentEvidence';
 import type { DeviceCityControl } from './useDeviceCity';
@@ -90,88 +91,41 @@ export function RunningEvidenceDetails({
 }: {
   evidence?: RunningEvidence;
 }) {
-  const { knowledge, weather } = evidence ?? {};
-  const showKnowledge = knowledge && knowledge.status !== 'NOT_REQUESTED';
-  const showWeather = weather && weather.status !== 'NOT_REQUESTED';
-  if (!showKnowledge && !showWeather) return null;
-
-  const weatherMetrics = [
-    ['气温', weather?.temperatureC, ' °C'],
-    ['体感', weather?.apparentTemperatureC, ' °C'],
-    ['降水概率', weather?.precipitationProbability, '%'],
-    ['风速', weather?.windKph, ' km/h'],
-    ['欧洲空气质量指数', weather?.europeanAqi, ''],
-  ] as const;
-
+  const sections = evidenceSections(evidence);
+  if (!sections.length) return null;
   return (
     <aside className={styles.evidence} aria-label="回答依据">
-      {showKnowledge && (
-        <div>
-          <strong>书籍来源</strong>
-          {knowledge.status === 'READY' && knowledge.sources.length ? (
+      {sections.map(({ title, summary, items, metrics, source }) => (
+        <div key={title}>
+          <strong>{title}</strong>
+          {summary && <p>{summary}</p>}
+          {items && (
             <ul>
-              {knowledge.sources.map(({ title, chapter }) => (
-                <li key={JSON.stringify([title, chapter ?? ''])}>
-                  《{title}》{chapter ? ` · ${chapter}` : ''}
-                </li>
+              {items.map((item) => (
+                <li key={item}>{item}</li>
               ))}
             </ul>
-          ) : (
+          )}
+          {!!metrics?.length && (
+            <dl className={styles.metrics}>
+              {metrics.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {source && (
             <p>
-              {knowledge.status === 'NO_MATCH'
-                ? '书库暂无匹配依据。'
-                : '暂时无法取得书籍依据。'}
+              天气数据来自{' '}
+              <a href={source.url} target="_blank" rel="noreferrer">
+                {source.name}
+              </a>
             </p>
           )}
         </div>
-      )}
-      {showWeather && (
-        <div>
-          <strong>天气依据</strong>
-          {weather.status === 'READY' ? (
-            <>
-              <p>
-                {[
-                  weather.city,
-                  weather.validAt?.replace('T', ' '),
-                  weather.timezone,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-              <dl className={styles.metrics}>
-                {weatherMetrics.map(([label, value, unit]) =>
-                  value === undefined ? null : (
-                    <div key={label}>
-                      <dt>{label}</dt>
-                      <dd>
-                        {value}
-                        {unit}
-                      </dd>
-                    </div>
-                  )
-                )}
-              </dl>
-              <p>
-                天气数据来自{' '}
-                <a
-                  href="https://open-meteo.com/"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open-Meteo
-                </a>
-              </p>
-            </>
-          ) : (
-            <p>
-              {weather.status === 'NO_MATCH'
-                ? '没有对应地点或时段的天气。'
-                : '天气暂不可用。'}
-            </p>
-          )}
-        </div>
-      )}
+      ))}
     </aside>
   );
 }

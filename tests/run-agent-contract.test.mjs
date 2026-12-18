@@ -224,3 +224,23 @@ test('owner SSE turns accept optional millisecond timestamps', () => {
     );
   }
 });
+
+test('daily evidence allows missing measurements and rejects non-public data', () => {
+  const day = {
+    date: '2026-12-19',
+    maxPrecipitationProbability: 0,
+    minTemperatureC: 12,
+  };
+  const validate = (dailyForecasts) =>
+    validators['chat-response']({
+      ...json('fixtures/chat-response.json'),
+      evidence: {
+        knowledge: { status: 'NOT_REQUESTED', sources: [] },
+        weather: { status: 'READY', dailyForecasts },
+      },
+    });
+  assert.equal(validate([day, { date: '2026-12-20' }]), true);
+  assert.equal(validate([{ ...day, maxPrecipitationProbability: 101 }]), false);
+  assert.equal(validate([{ ...day, latitude: 1 }]), false);
+  assert.equal(validate([day, day, day]), false);
+});

@@ -293,3 +293,65 @@ test('question times use Beijing calendar boundaries and omit unknown timestamps
     assert.equal(questionTime(value, midnight), '');
   }
 });
+
+test('weather and book summaries include only requested public evidence', async () => {
+  const { evidenceSections } = await import(
+    tsModule(new URL('../src/core/runningEvidenceDisplay.ts', import.meta.url))
+  );
+  const { readRunningEvidence } = await import(
+    tsModule(
+      new URL('../src/core/services/runAgentEvidence.ts', import.meta.url)
+    )
+  );
+  assert.deepEqual(evidenceSections(), []);
+  assert.deepEqual(
+    evidenceSections({
+      weather: { status: 'NOT_REQUESTED' },
+      knowledge: { status: 'NOT_REQUESTED', sources: [] },
+    }),
+    []
+  );
+  assert.deepEqual(
+    evidenceSections(
+      readRunningEvidence({
+        weather: { status: 'NO_MATCH', city: 'hidden' },
+        knowledge: { status: 'NO_MATCH', sources: [] },
+      })
+    ).map((section) => section.summary),
+    ['书库暂无匹配依据。', '没有对应地点或时段的天气。']
+  );
+  const [hourly] = evidenceSections(
+    readRunningEvidence({
+      weather: {
+        status: 'READY',
+        city: '深圳',
+        validAt: '2026-12-19T07:00',
+        timezone: 'Asia/Shanghai',
+        precipitationProbability: 0,
+        windKph: 0,
+        temperatureC: 12,
+        failure: 'internal',
+        latitude: 1,
+      },
+    })
+  );
+  assert.equal(hourly.summary, '深圳 · 2026-12-19 07:00 · Asia/Shanghai');
+  assert.deepEqual(hourly.metrics, [
+    ['气温', '12 °C'],
+    ['降水概率', '0%'],
+    ['风速', '0 km/h'],
+  ]);
+  assert.doesNotMatch(JSON.stringify(hourly), /internal|latitude/);
+  const day = {
+    date: '2026-12-19',
+    minTemperatureC: 0,
+    maxWindKph: -3,
+    maxPrecipitationProbability: 120,
+  };
+  const readDays = (dailyForecasts) =>
+    readRunningEvidence({ weather: { status: 'READY', dailyForecasts } })
+      .weather.dailyForecasts;
+  assert.deepEqual(readDays([day]), [{ date: day.date, minTemperatureC: 0 }]);
+  assert.equal(readDays([{ date: '2026-02-31' }]), undefined);
+  assert.equal(readDays([day, day]), undefined);
+});

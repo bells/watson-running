@@ -6,6 +6,8 @@
 
 `POST /api/v1/chat` 接收可选的 `context`，`POST /api/v1/training/stats` 接收可选的 `adviceContext`。城市和当地计划开跑时间提供天气查询上下文，训练查询还可提供目标。服务端在可用时返回 `evidence.knowledge` 和 `evidence.weather`。训练统计可另外返回纯文本 `advice`。
 
+聊天多日预报在 `evidence.weather.dailyForecasts` 返回 1 至 2 个按当地日期升序排列的日预报。每项带 `date`，可选最低温、最高温、最高降水概率和最大风速。只有日期表示该日暂无预报。小时预报和旧记录省略该数组。单轮与整段分享均使用已保存的书籍来源和天气依据，跳过未请求的部分。复制回答只复制正文。
+
 复盘 POST 按活动 ID 生成报告。可选 `adviceContext` 可附上当次请求的天气，响应中顶层 `weather` 只用于当前浏览器展示。报告里的 `knowledge` 可随同已保存的报告由 GET 返回。
 
 ## 聊天历史
