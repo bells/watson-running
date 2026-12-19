@@ -101,7 +101,7 @@ test('the GitHub Pages fallback retains world scope and fragment under either ba
     new URL('../public/404.html', import.meta.url),
     'utf8'
   );
-  const script = fallback.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  const script = fallback.match(/<script\s*>([\s\S]*?)<\/script\s*>/i)?.[1];
   assert.ok(script);
 
   for (const base of ['/', '/watson-running/']) {

@@ -2,6 +2,8 @@ packages:
   - .
 
 overrides:
+  # SVGO 3 and css-select 5 still request the vulnerable css-what 6.x line.
+  'css-what@6': ^8.1.0
   js-yaml: ^4.3.2
   minimatch: ^11.0.1
   # The published plugin does not import deepmerge. Remove its unused dependency.
