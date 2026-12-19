@@ -12,7 +12,8 @@ Watson Running 是 Watson 的个人运动主页。它把运动平台或 GPX、TC
 | 汇总 `/summary` | 查看跑量、趋势、个人最佳、连续运动周数及地区分布 |
 | 跑步之旅 `/journey` | 按历年公开记录的平台地点，查看跑过的中国省级行政区和世界各国 |
 | 活动详情 `/activity/:runId` | 查看单次活动。符合条件的跑步可通过 RunAgent 生成或回看复盘 |
-| AI 跑步助手（各页面右下角） | 查询跑步知识、城市天气、训练统计、赛事日历和已核验成绩。开放范围由前后端配置确定 |
+| [AI 跑步助手指南](https://run.watsonzhu.cn/ai-running-assistant) | 选择示例在助手里编辑，手动发送。已有草稿会保留。页面还说明公开训练数据范围、复盘条件和来源核对方式 |
+| AI 跑步助手（页面内入口） | 查询跑步知识、城市天气、训练统计、赛事日历和已核验成绩。开放范围由前后端配置确定 |
 | 本地 Textual TUI | 用终端浏览已生成的活动数据和轨迹，入口见 [Python 指南](run_page/AGENTS.md) |
 
 当前站点配置使用 Classic。仓库同时内置单页 Dashboard 主题，两套主题共享配置与静态活动数据。主题、语言和展示参数见 [config.yml](config.yml) 和 [主题开发说明](docs/theme-system.md)。
@@ -57,10 +58,10 @@ pnpm run build
 
 ## 搜索与 AI 检索
 
-Vite 构建时从已发布的活动 JSON 生成中文 HTML 摘要、规范网址、社交分享标签和 JSON-LD。首页与跑步之旅覆盖两套主题，历年跑量汇总仅在 Classic 发布。访问页面无需执行 JavaScript 即可读取摘要。筛选参数和片段沿用当前页面的规范网址。
+Vite 构建时从已发布的活动 JSON 生成中文 HTML 摘要、规范网址、社交分享标签和 JSON-LD。首页、跑步之旅和 AI 跑步助手指南覆盖两套主题，历年跑量汇总仅在 Classic 发布。访问页面无需执行 JavaScript 即可读取摘要。筛选参数和片段沿用当前页面的规范网址。
 
 - [站点地图](https://run.watsonzhu.cn/sitemap.xml) 列出可索引页面。[抓取规则](https://run.watsonzhu.cn/robots.txt) 排除 API、活动详情数据和跑步复盘证据。单次运动页面声明 `noindex`。这些指令不能代替身份认证。
-- [llms.txt](https://run.watsonzhu.cn/llms.txt) 提供公开跑量、地区统计口径和来源链接。它是供检索工具选读的文本，实际收录和引用由搜索服务决定。
+- [llms.txt](https://run.watsonzhu.cn/llms.txt) 提供公开跑量、地区统计口径、助手示例和来源链接。它是供检索工具选读的文本，实际收录和引用由搜索服务决定。
 - 页面定义在 [searchPages.ts](src/core/searchPages.ts)，构建逻辑在 [search.ts](plugins/search.ts)。执行 `pnpm test:search` 和 `pnpm run build` 后可检查 `dist/`。使用子路径部署时，`robots.txt` 只有放在域名根路径才对该域生效。
 
 ## 发布

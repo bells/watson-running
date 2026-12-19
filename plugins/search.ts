@@ -1,3 +1,10 @@
+import {
+  assistantGuide,
+  assistantExamples,
+  assistantFaq,
+  assistantProjects,
+  reviewInfo,
+} from '../src/core/assistantGuide';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
@@ -104,6 +111,16 @@ function runningFacts(activities: readonly unknown[]) {
   return { total, regions, years };
 }
 
+function guideMarkup(base: string) {
+  return `<h2>试试这样问</h2>
+    <ul>${assistantExamples.map(({ label, question }) => `<li><strong>${escape(label)}</strong>　${escape(question)}</li>`).join('')}</ul>
+    <h2>单次跑步复盘</h2><p>${escape(reviewInfo)} <a href="${escape(base)}">前往跑步记录</a></p>
+    <h2>常见问题</h2>
+    ${assistantFaq.map(({ question, answer }) => `<h3>${escape(question)}</h3><p>${escape(answer)}</p>`).join('')}
+    <h2>项目与数据来源</h2>
+    ${assistantProjects.map(({ name, url, description }) => `<p><a href="${url}">${escape(name)}</a> ${escape(description)}</p>`).join('')}`;
+}
+
 export function searchFiles(
   template: string,
   base: string,
@@ -132,7 +149,7 @@ export function searchFiles(
       <nav aria-label="Watson Running">${links}</nav>
       <h1>${page.heading}</h1>
       <p>${page.description}</p>
-      <p>${total}</p>
+      ${page === assistantGuide ? guideMarkup(base) : '<p>' + total + '</p>'}
       ${page.path === 'journey' ? '<p>' + regions + '</p>' : ''}
       ${table}
     </main>`;
@@ -170,6 +187,16 @@ ${regions}
 ## 公开页面
 
 ${pages.map((page) => `- [${page.heading}](${root + page.path})：${page.description}`).join('\n')}
+
+## AI 跑步助手
+
+${assistantExamples.map(({ label, question }) => `- ${label}示例：${question}`).join('\n')}
+
+${reviewInfo}
+
+${assistantFaq.map(({ answer }) => answer).join('\n\n')}
+
+${assistantProjects.map(({ name, url, description }) => `- [${name}](${url}) ${description}`).join('\n')}
 
 ## 数据口径
 

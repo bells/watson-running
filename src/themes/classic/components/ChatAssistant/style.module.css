@@ -17,6 +17,13 @@
   cursor: pointer;
 }
 
+/* The guide already has an inline launcher. Keep the example questions unobstructed. */
+@media (max-width: 1320px) {
+  body:has([data-assistant-guide]) .launcher {
+    display: none;
+  }
+}
+
 .dialog {
   --assistant-content-width: 50rem;
   --assistant-gutter: clamp(1.25rem, 2vw, 1.75rem);

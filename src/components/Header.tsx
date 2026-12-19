@@ -1,3 +1,4 @@
+import { assistantGuide } from '@core/assistantGuide';
 import type { Activity } from '../types';
 import { useLocale } from '../hooks/useLocale';
 import getSiteMetadata from '../core/hooks/useSiteMetadata';
@@ -10,7 +11,7 @@ interface HeaderProps {
   dark: boolean;
   toggleTheme: () => void;
   activities: Activity[];
-  page: Page | 'journey';
+  page: Page | 'journey' | 'assistant';
   onNavigate: (p: Page) => void;
 }
 
@@ -37,7 +38,7 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
         {/* Right nav */}
         <nav
           aria-label="Watson Running"
-          className="flex flex-wrap items-center gap-x-3 sm:gap-x-6"
+          className="flex w-full flex-wrap items-center justify-between gap-x-1 sm:w-auto sm:gap-x-6"
         >
           {navItems.map((item) => (
             <button
@@ -60,10 +61,16 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
           >
             {t('journey')}
           </NavLink>
+          <NavLink
+            to={'/' + assistantGuide.path}
+            className="inline-flex min-h-11 items-center text-sm text-[var(--color-muted)] hover:text-[var(--color-accent)] aria-[current=page]:font-medium aria-[current=page]:text-[var(--color-accent)]"
+          >
+            {t('assistantGuide')}
+          </NavLink>
           <button
             onClick={toggleTheme}
             aria-label={`Switch to ${dark ? 'light' : 'dark'} theme`}
-            className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-[var(--color-card)]"
+            className="flex h-11 w-9 items-center justify-center rounded-lg transition-colors hover:bg-[var(--color-card)] sm:w-11"
           >
             {dark ? (
               <svg
@@ -98,7 +105,7 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
           <button
             onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}
             aria-label={locale === 'zh' ? 'Switch to English' : '切换中文'}
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-xs font-bold text-[var(--color-muted)] transition-colors hover:bg-[var(--color-card)] hover:text-[var(--color-text)]"
+            className="flex h-11 w-9 items-center justify-center rounded-lg text-xs font-bold text-[var(--color-muted)] transition-colors hover:bg-[var(--color-card)] hover:text-[var(--color-text)] sm:w-11"
             title={locale === 'zh' ? 'Switch to English' : '切换中文'}
           >
             {locale === 'zh' ? 'EN' : '中'}
@@ -108,7 +115,7 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="GitHub"
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-muted)] transition-colors hover:bg-[var(--color-card)] hover:text-[var(--color-text)]"
+            className="flex h-11 w-9 items-center justify-center rounded-lg text-[var(--color-muted)] transition-colors hover:bg-[var(--color-card)] hover:text-[var(--color-text)] sm:w-11"
             title="GitHub"
           >
             <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">

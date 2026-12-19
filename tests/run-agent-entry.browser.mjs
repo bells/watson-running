@@ -47,6 +47,7 @@ test('every theme page shares one assistant and keeps its draft during navigatio
       const page = await browser.newPage({ viewport: { width, height: 844 } });
       try {
         page.setDefaultTimeout(4500);
+        let chatRequests = 0;
         await page.route('**/*', (route) => {
           const url = new URL(route.request().url());
           if (url.origin !== origin) return route.abort();
@@ -57,10 +58,12 @@ test('every theme page shares one assistant and keeps its draft during navigatio
             return route.fulfill({ json: activities });
           if (url.pathname === '/api/visitor-city')
             return route.fulfill({ json: { city: null } });
-          if (url.pathname === '/api/v1/chat')
+          if (url.pathname === '/api/v1/chat') {
+            chatRequests++;
             return route.fulfill({
               json: { content: '合成回答', requestId: 'shared-assistant' },
             });
+          }
           if (url.pathname.endsWith('/activity-details/201.json'))
             return route.fulfill({ status: 404 });
           return route.continue();
@@ -86,8 +89,28 @@ test('every theme page shares one assistant and keeps its draft during navigatio
 
         await page.goto(origin + base + (theme === 'classic' ? 'summary' : ''));
         await assertEntry();
-        await launcher.click();
+        await page.getByRole('link', { name: 'AI 助手', exact: true }).click();
+        const guide = page.getByRole('main');
+        await guide.getByRole('heading', { name: 'AI 跑步助手' }).waitFor();
+        const example = guide.getByRole('button', { name: /训练知识/ });
+        await example.click();
+        await draft.waitFor();
+        assert.match(await draft.inputValue(), /T 配速/);
+        assert.equal(chatRequests, 0);
         await draft.fill('换页后继续编辑的问题');
+        await close();
+        assert.equal(
+          await example.evaluate(
+            (element) => element === document.activeElement
+          ),
+          true
+        );
+        await guide.getByRole('button', { name: /赛事日历/ }).click();
+        assert.equal(await draft.inputValue(), '换页后继续编辑的问题');
+        assert.equal(chatRequests, 0);
+        await close();
+        await guide.getByRole('button', { name: '打开助手' }).click();
+        await draft.waitFor();
         await close();
 
         await page

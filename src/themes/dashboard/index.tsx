@@ -1,3 +1,4 @@
+import { assistantGuide } from '@core/assistantGuide';
 import { RouteMetadata } from '@core/components/RouteMetadata';
 import { RegionExplorer } from '@core/components/RegionExplorer';
 import {
@@ -29,10 +30,12 @@ import { ChinaMap } from '@/components/ChinaMap';
 import ActivityDetailPage from '@/components/ActivityDetailPage';
 
 type Page = 'home' | 'tracks';
+const AssistantGuide = lazy(() => import('@/components/AssistantGuide'));
 const RunningJourneyPage = lazy(() => import('@/components/RunningJourney'));
 
 function Dashboard() {
   const journey = useMatch(runningJourneyPath);
+  const guide = useMatch('/' + assistantGuide.path);
   const navigate = useNavigate();
   const activities = getActivityData() as Activity[];
   const { dark, toggle } = useTheme();
@@ -70,14 +73,16 @@ function Dashboard() {
         dark={dark}
         toggleTheme={toggle}
         activities={activities}
-        page={journey ? 'journey' : page}
+        page={guide ? 'assistant' : journey ? 'journey' : page}
         onNavigate={(nextPage) => {
           setPage(nextPage);
-          if (journey) void navigate('/');
+          if (journey || guide) void navigate('/');
         }}
       />
 
-      {journey ? (
+      {guide ? (
+        <AssistantGuide />
+      ) : journey ? (
         <RunningJourneyPage />
       ) : page === 'tracks' ? (
         <TracksPage

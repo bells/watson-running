@@ -1,3 +1,4 @@
+import { assistantGuide } from '@core/assistantGuide';
 import { NavLink } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import getSiteMetadata from '@core/hooks/useSiteMetadata';
@@ -73,6 +74,9 @@ const Header = () => {
             ))}
           <NavLink to={runningJourneyPath} className={styles.navLink}>
             {t('journey')}
+          </NavLink>
+          <NavLink to={'/' + assistantGuide.path} className={styles.navLink}>
+            {t('assistantGuide')}
           </NavLink>
           {navLinks
             .filter((link) => !link.internal)

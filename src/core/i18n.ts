@@ -2,6 +2,7 @@ export type Locale = 'zh' | 'en';
 
 export const messages: Record<Locale, Record<string, string>> = {
   zh: {
+    assistantGuide: 'AI 助手',
     journey: '跑步之旅',
     journeyChina: '中国之旅',
     journeyWorld: '世界之旅',
@@ -118,6 +119,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     pages: '页',
   },
   en: {
+    assistantGuide: 'AI Assistant',
     journey: 'Running Journey',
     journeyChina: 'China',
     journeyWorld: 'World',

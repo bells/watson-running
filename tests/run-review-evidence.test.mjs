@@ -198,6 +198,10 @@ test('Vercel forwards the review route and keeps reserved paths outside SPA fall
     rewrites.filter((rule) => rule.destination.startsWith('/')),
     [
       { source: '/summary', destination: '/summary.html' },
+      {
+        source: '/ai-running-assistant',
+        destination: '/ai-running-assistant.html',
+      },
       { source: '/journey', destination: '/journey.html' },
       {
         source: '/activity/:runId([1-9][0-9]{0,15})',

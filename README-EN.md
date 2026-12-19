@@ -12,7 +12,8 @@ Watson Running is Watson's personal activity site. It turns records from sports 
 | Summary `/summary` | View mileage, trends, personal bests, weekly streaks, and regional statistics |
 | Running Journey `/journey` | Explore the Chinese provincial-level regions and countries represented in published runs |
 | Activity `/activity/:runId` | View an individual activity and generate or reopen a RunAgent review for eligible runs |
-| AI running assistant (bottom right of every page) | Ask about running knowledge, city weather, training statistics, race calendars, and verified results. Feature access depends on both frontend and backend configuration |
+| [AI running assistant guide](https://run.watsonzhu.cn/ai-running-assistant) | Choose a sample question, edit it and send it when ready. Existing drafts are preserved. The guide explains public data, review availability and how to verify sources. |
+| AI running assistant | Ask about running knowledge, city weather, training statistics, race calendars, and verified results. Feature access depends on both frontend and backend configuration |
 | Local Textual TUI | Browse generated activities and tracks in the terminal. See the [Python guide](run_page/AGENTS.md) |
 
 The site is configured to use Classic. A single-page Dashboard theme is also built in. Both themes share configuration and static activity data. See [config.yml](config.yml) and the [theme guide](docs/theme-system.md) for theme, language, and display settings.

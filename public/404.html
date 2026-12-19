@@ -11,7 +11,11 @@
         ? '/watson-running/'
         : '/';
       const route = pathname.slice(basePath.length);
-      if (/^(summary|journey|activity\/[1-9]\d{0,15})\/?$/.test(route)) {
+      if (
+        /^(summary|journey|ai-running-assistant|activity\/[1-9]\d{0,15})\/?$/.test(
+          route
+        )
+      ) {
         sessionStorage.setItem('redirect', pathname + search + hash);
         window.location.replace(window.location.origin + basePath);
       }

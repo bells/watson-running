@@ -26,16 +26,17 @@ export default function App() {
     <LocaleProvider>
       <ErrorBoundary>
         <RunAgentAccessProvider>
-          <Suspense
-            fallback={
-              <main className="flex min-h-screen items-center justify-center bg-[var(--running-surface)] p-6">
-                <StatusPanel kind="loading" title="正在加载跑步记录…" />
-              </main>
-            }
-          >
-            <ThemeComponent />
-          </Suspense>
-          <RunAgentAssistant />
+          <RunAgentAssistant>
+            <Suspense
+              fallback={
+                <main className="flex min-h-screen items-center justify-center bg-[var(--running-surface)] p-6">
+                  <StatusPanel kind="loading" title="正在加载跑步记录…" />
+                </main>
+              }
+            >
+              <ThemeComponent />
+            </Suspense>
+          </RunAgentAssistant>
         </RunAgentAccessProvider>
       </ErrorBoundary>
     </LocaleProvider>

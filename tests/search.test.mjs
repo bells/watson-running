@@ -68,3 +68,55 @@ test('dashboard at a subpath advertises only available routes and handles empty 
     assert.match(files.get(file), /watson-running\/journey/);
   }
 });
+
+test('assistant guide publishes the same FAQ, examples and source links for both themes', () => {
+  for (const [classic, base] of [
+    [true, '/'],
+    [false, '/watson-running/'],
+  ]) {
+    const files = searchFiles(shell, base, classic, [run]);
+    const canonical =
+      'https://run.watsonzhu.cn' + base + 'ai-running-assistant';
+    const guide = files.get('ai-running-assistant.html');
+    assert.ok(
+      files
+        .get('index.html')
+        .includes('href="' + base + 'ai-running-assistant"')
+    );
+    assert.match(
+      files.get('index.html'),
+      /<title>Watson Running .*AI 跑步助手/
+    );
+    assert.ok(
+      files.get('sitemap.xml').includes('<loc>' + canonical + '</loc>')
+    );
+    assert.ok(files.get('llms.txt').includes('(' + canonical + ')'));
+    for (const doc of [guide, files.get('llms.txt')]) {
+      for (const term of [
+        '训练知识',
+        '跑量统计',
+        '跑步天气',
+        '赛事日历',
+        '比赛成绩',
+        '复盘',
+        'Running MCP Server',
+        'github.com/bells/run-agent',
+      ]) {
+        assert.ok(doc.includes(term), term);
+      }
+      assert.doesNotMatch(doc, /private-route|7654321|private-label/);
+    }
+    const graph = JSON.parse(
+      guide.match(/type="application\/ld\+json">([^<]+)/)[1]
+    );
+    const faq = graph['@graph'].find((node) => node['@type'] === 'FAQPage');
+    assert.equal(faq.url, canonical);
+    assert.equal(faq.mainEntity.length, 3);
+    assert.equal(faq.about['@type'], 'WebApplication');
+    const body = guide.split('</script>').at(-1);
+    for (const item of faq.mainEntity) {
+      assert.ok(body.includes(item.name));
+      assert.ok(body.includes(item.acceptedAnswer.text));
+    }
+  }
+});

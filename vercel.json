@@ -55,6 +55,10 @@
       "destination": "/summary.html"
     },
     {
+      "source": "/ai-running-assistant",
+      "destination": "/ai-running-assistant.html"
+    },
+    {
       "source": "/journey",
       "destination": "/journey.html"
     },

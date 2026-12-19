@@ -2,10 +2,13 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useImperativeHandle,
+  type Ref,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
+import type { AssistantHandle } from '@/components/RunAgentAssistant';
 import { useRunAgentChat } from '@core/hooks/useRunAgentChat';
 import {
   CHAT_MAX_LENGTH,
@@ -37,10 +40,12 @@ const ChatAnswer = lazy(() => import('./ChatAnswer'));
 const TrainingStatsPanel = lazy(() => import('../TrainingStatsPanel'));
 
 export default function ChatAssistant({
+  ref,
   privateChat = false,
   privateTraining = false,
   publicApi = false,
 }: {
+  ref?: Ref<AssistantHandle>;
   privateChat?: boolean;
   privateTraining?: boolean;
   publicApi?: boolean;
@@ -70,6 +75,7 @@ export default function ChatAssistant({
     : !privateChat || isPrivateChatToken(accessToken);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const composingRef = useRef(false);
   const [open, setOpen] = useState(false);
@@ -118,6 +124,31 @@ export default function ChatAssistant({
     if (open && tool === 'owner') accessTokenRef.current?.focus();
   }, [open, tool]);
 
+  function openAssistant() {
+    if (dialogRef.current?.open) return;
+    returnFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    dialogRef.current?.showModal();
+    setOpen(true);
+    if (!canSend && hasOwnerAccess) setTool('owner');
+    if (publicApi && !editedLocation.manualCity) deviceCity.locateIfGranted();
+  }
+
+  useImperativeHandle(ref, () => ({
+    open(question) {
+      setMode('chat');
+      if (question && !chat.draft.trim()) chat.setDraft(question);
+      openAssistant();
+    },
+  }));
+
+  useLayoutEffect(() => {
+    if (!open || !canSend) return;
+    (showTraining ? trainingModeRef.current : inputRef.current)?.focus();
+  }, [open, canSend, showTraining]);
+
   function toggleTool(next: AssistantTool) {
     setTool((current) => (current === next ? null : next));
   }
@@ -139,7 +170,11 @@ export default function ChatAssistant({
     setOpen(false);
     setTool(null);
     setMaximized(false);
-    launcherRef.current?.focus();
+    (returnFocusRef.current?.isConnected
+      ? returnFocusRef.current
+      : launcherRef.current
+    )?.focus();
+    returnFocusRef.current = null;
   }
 
   function changeLocation(next: RunningLocation) {
@@ -234,19 +269,7 @@ export default function ChatAssistant({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="runagent-chat"
-        onClick={() => {
-          dialogRef.current?.showModal();
-          setOpen(true);
-          if (!canSend && hasOwnerAccess) setTool('owner');
-          if (publicApi && !editedLocation.manualCity)
-            deviceCity.locateIfGranted();
-          const initialFocus = !canSend
-            ? accessTokenRef.current
-            : showTraining
-              ? trainingModeRef.current
-              : inputRef.current;
-          initialFocus?.focus();
-        }}
+        onClick={() => openAssistant()}
       >
         <span aria-hidden="true">✦</span> AI 跑步助手
       </button>

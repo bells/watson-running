@@ -1,0 +1,200 @@
+.guide {
+  width: min(100% - 40px, 1000px);
+  margin: 20px auto 0;
+  padding-bottom: 110px;
+  color: var(--running-text);
+  font: 1rem/1.75 var(--running-font-sans);
+  --divider: 1px solid var(--running-border);
+}
+
+.guide h1,
+.guide h2 {
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.guide h1 {
+  font-size: clamp(2.1rem, 5vw, 3.5rem);
+}
+.guide h2 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+.guide p {
+  color: var(--running-muted);
+}
+.guide h1 + p,
+.guide h2 + p {
+  margin-top: 0.65rem;
+}
+.guide section {
+  margin-top: clamp(2rem, 4vw, 3rem);
+}
+.guide a {
+  color: var(--running-accent);
+  text-underline-offset: 4px;
+}
+.guide button,
+.faq summary {
+  cursor: pointer;
+}
+.guide :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--running-focus);
+  outline-offset: 3px;
+}
+
+.intro,
+.guide .review {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  justify-content: space-between;
+  border-block: var(--divider);
+}
+
+.intro {
+  padding-block: clamp(2rem, 5vw, 3.75rem);
+}
+.intro p {
+  max-width: 40em;
+  font-size: 1.1rem;
+}
+.open {
+  flex-shrink: 0;
+  padding: 0.75rem 1.45rem;
+  border-radius: 8px;
+  background: var(--running-accent-fill);
+  color: #202a33;
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+.open:hover {
+  background: #edfa79;
+}
+
+.examples {
+  margin-top: 1rem;
+  list-style: none;
+  padding: 0;
+}
+.example {
+  display: grid;
+  grid-template-columns: 10rem 1fr auto;
+  gap: 1.5rem;
+  align-items: center;
+  width: 100%;
+  padding: 1.25rem 0;
+  text-align: left;
+  border-bottom: var(--divider);
+}
+button.example:hover,
+.faq summary:hover {
+  color: var(--running-accent);
+}
+.label {
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+  font-weight: 600;
+  line-height: 1.3;
+  border-right: var(--divider);
+}
+.label span {
+  color: var(--running-accent);
+  font-family: var(--running-font-mono);
+}
+.arrow {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.guide .review {
+  padding-block: 1.5rem;
+}
+.review h2,
+.review a {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.review h2 {
+  font-size: 1.1rem;
+}
+.guide .review p {
+  margin: 0;
+  font-size: 0.96rem;
+}
+.faq h2 {
+  margin-bottom: 1rem;
+}
+.faq details {
+  border-bottom: var(--divider);
+}
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.2rem;
+  list-style: none;
+  font-weight: 600;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: '+';
+  font: 1.5rem/1 var(--running-font-mono);
+}
+.faq details[open] summary::after {
+  content: '−';
+}
+.faq p {
+  max-width: 48rem;
+  padding-bottom: 1.25rem;
+}
+
+.guide footer {
+  margin-top: 3rem;
+  font-size: 0.93rem;
+}
+.guide footer h2 {
+  font-size: 1.1rem;
+}
+.guide footer p {
+  margin-top: 0.75rem;
+}
+.guide footer a {
+  margin-right: 0.85rem;
+  text-decoration: underline;
+}
+
+@media (max-width: 760px) {
+  .guide {
+    margin-top: 10px;
+  }
+  .intro,
+  .guide .review {
+    align-items: start;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .intro p {
+    font-size: 1rem;
+  }
+  .example {
+    grid-template-columns: 1fr auto;
+    gap: 0.45rem 1rem;
+    padding-block: 1rem;
+  }
+  .label {
+    border: 0;
+    gap: 0.7rem;
+  }
+  .arrow {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .guide footer a {
+    display: block;
+  }
+}

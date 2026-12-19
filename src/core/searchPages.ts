@@ -1,11 +1,13 @@
+import { assistantGuide, assistantFaq } from './assistantGuide';
+
 export const siteOrigin = 'https://run.watsonzhu.cn';
 
 const home = {
   path: '',
   heading: 'Watson 的跑步记录',
-  title: 'Watson Running | 个人跑步记录、跑量与轨迹地图',
+  title: 'Watson Running | AI 跑步助手、马拉松训练分析与个人跑步记录',
   description:
-    '查看 Watson 的公开长跑日志，按年份和运动类型浏览跑步距离、配速、运动时长和轨迹地图。',
+    '浏览 Watson 的跑量、配速和轨迹地图，用 AI 跑步助手查询训练知识、天气和马拉松赛事，了解单次跑步复盘。',
 };
 const summary = {
   path: 'summary',
@@ -23,7 +25,9 @@ const journey = {
 };
 
 export function publicPages(classic: boolean) {
-  return classic ? [home, summary, journey] : [home, journey];
+  return classic
+    ? [home, summary, journey, assistantGuide]
+    : [home, journey, assistantGuide];
 }
 
 export function searchMetadata(
@@ -78,14 +82,31 @@ export function searchMetadata(
         author: { '@id': root + '#watson' },
       },
       {
-        '@type': 'CollectionPage',
+        '@type': page === assistantGuide ? 'FAQPage' : 'CollectionPage',
+        ...(page === assistantGuide && {
+          mainEntity: assistantFaq.map(({ question, answer }) => ({
+            '@type': 'Question',
+            name: question,
+            acceptedAnswer: { '@type': 'Answer', text: answer },
+          })),
+        }),
         '@id': canonical + '#webpage',
         name: title,
         description,
         url: canonical,
         inLanguage: 'zh-CN',
         isPartOf: { '@id': root + '#website' },
-        about: { '@id': root + '#watson' },
+        about:
+          page === assistantGuide
+            ? {
+                '@type': 'WebApplication',
+                name: assistantGuide.heading,
+                url: canonical,
+                applicationCategory: 'SportsApplication',
+                operatingSystem: 'Web',
+                inLanguage: 'zh-CN',
+              }
+            : { '@id': root + '#watson' },
       },
     ],
   };

@@ -1,3 +1,4 @@
+import { assistantGuide } from '@core/assistantGuide';
 import { RouteMetadata } from '@core/components/RouteMetadata';
 import './styles/index.css';
 import { lazy, Suspense } from 'react';
@@ -10,6 +11,7 @@ import { runReviewEnabled } from './runReviewRoutes';
 
 const RunReviewSlot = lazy(() => import('./components/RunReviewPanel'));
 const Total = lazy(() => import('./pages/total'));
+const AssistantGuide = lazy(() => import('@/components/AssistantGuide'));
 const RunningJourneyPage = lazy(() => import('@/components/RunningJourney'));
 const ActivityDetailPage = lazy(
   () => import('@/components/ActivityDetailPage')
@@ -67,6 +69,15 @@ export default function ClassicTheme() {
             <Route
               path="/activity/:runId"
               element={<ClassicActivityDetail />}
+            />
+            <Route
+              path={'/' + assistantGuide.path}
+              element={
+                <>
+                  <Header />
+                  <AssistantGuide />
+                </>
+              }
             />
             <Route path="*" element={<Index />} />
           </Routes>
