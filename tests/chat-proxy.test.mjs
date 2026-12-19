@@ -89,11 +89,16 @@ test('only chat and valid turn routes reach the upstream and avoid the SPA', asy
   const config = JSON.parse(
     readFileSync(new URL('../vercel.json', import.meta.url))
   );
-  const spa = config.rewrites.find((rule) => rule.destination === '/');
-  const fallback = new RegExp('^/' + spa.source.slice(6, -1) + '$');
-  for (const route of ['/api/v1/chat', path])
-    assert.doesNotMatch(route, fallback);
-  assert.match('/summary', fallback);
+  const pages = config.rewrites.filter(
+    (rule) => !rule.destination.startsWith('https://')
+  );
+  assert.ok(pages.every((rule) => !rule.source.startsWith('/api')));
+  assert.ok(
+    pages.some(
+      (rule) =>
+        rule.source === '/summary' && rule.destination === '/summary.html'
+    )
+  );
   assert.equal(
     (
       await turn(

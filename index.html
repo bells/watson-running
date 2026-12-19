@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <script>
@@ -26,7 +26,51 @@
       crossorigin="anonymous"
       fetchpriority="low"
     />
-    <title>Running Page</title>
+    <title>Watson Running</title>
+    <style>
+      .running-index {
+        margin: 5vh auto;
+        max-width: 42rem;
+        padding: 0 1.25rem;
+        font:
+          1rem/1.8 system-ui,
+          sans-serif;
+        color: #19342f;
+      }
+      .running-index nav {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      .running-index a {
+        color: #086654;
+      }
+      .running-index h1 {
+        margin: 1em 0 0.4em;
+        font: bold 1.75rem/1.3 system-ui;
+      }
+      .running-index p {
+        margin: 1em 0;
+      }
+      .running-index table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .running-index caption {
+        text-align: left;
+        color: #506964;
+      }
+      .running-index th,
+      .running-index td {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        padding: 0.4rem;
+        border-bottom: 1px solid #dce6e3;
+      }
+      .running-index th:first-child {
+        text-align: left;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

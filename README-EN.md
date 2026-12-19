@@ -57,7 +57,7 @@ Run `pnpm test:chat`, `pnpm test:training`, and `pnpm test:contracts` for assist
 
 ## Deployment
 
-- Vercel serves the production site. [vercel.json](vercel.json) defines SPA fallback and same-origin rewrites for chat, training stats, conversations, and reviews. Public assistant access and history use `VITE_RUN_AGENT_*` build settings and require matching RunAgent settings.
+- Vercel serves the production site. [vercel.json](vercel.json) maps public routes to static HTML and defines same-origin rewrites for chat, training stats, conversations, and reviews. Public assistant access and history use `VITE_RUN_AGENT_*` build settings and require matching RunAgent settings.
 - Static hosting is available through the [GitHub Pages workflow](.github/workflows/gh-pages.yml) or the supplied [Dockerfile](Dockerfile) and [Nginx configuration](nginx.conf). `PATH_PREFIX` controls the project subpath. Use `/` for a custom domain served at its root.
 - The [legacy data sync workflow](.github/workflows/run_data_sync.yml) is paused. The public repository publishes reviewed activity JSON and SVG assets. The private data workflow owns original records and platform credentials. Client-side Mapbox tokens should be public and restricted by URL or domain. [Repository operations](docs/repository-independence.md)
 

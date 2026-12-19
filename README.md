@@ -55,9 +55,17 @@ pnpm run build
 
 助手与数据契约可以用 `pnpm test:chat`、`pnpm test:training` 和 `pnpm test:contracts` 检查。历史与定位的 Chromium 回归入口见 [集成与验证说明](docs/run-agent-integration.md)。Python 环境和验证命令见 [贡献流程](CONTRIBUTING.md)。`pnpm run lint` 和 `pnpm run ci` 会修改文件。
 
+## 搜索与 AI 检索
+
+Vite 构建时从已发布的活动 JSON 生成中文 HTML 摘要、规范网址、社交分享标签和 JSON-LD。首页与跑步之旅覆盖两套主题，历年跑量汇总仅在 Classic 发布。访问页面无需执行 JavaScript 即可读取摘要。筛选参数和片段沿用当前页面的规范网址。
+
+- [站点地图](https://run.watsonzhu.cn/sitemap.xml) 列出可索引页面。[抓取规则](https://run.watsonzhu.cn/robots.txt) 排除 API、活动详情数据和跑步复盘证据。单次运动页面声明 `noindex`。这些指令不能代替身份认证。
+- [llms.txt](https://run.watsonzhu.cn/llms.txt) 提供公开跑量、地区统计口径和来源链接。它是供检索工具选读的文本，实际收录和引用由搜索服务决定。
+- 页面定义在 [searchPages.ts](src/core/searchPages.ts)，构建逻辑在 [search.ts](plugins/search.ts)。执行 `pnpm test:search` 和 `pnpm run build` 后可检查 `dist/`。使用子路径部署时，`robots.txt` 只有放在域名根路径才对该域生效。
+
 ## 发布
 
-- 生产站点使用 Vercel。[vercel.json](vercel.json) 配置 SPA 回退及聊天、训练统计、会话与复盘的同源转发。公开助手和历史功能通过 `VITE_RUN_AGENT_*` 构建参数启用，并依赖匹配的 RunAgent 服务端开关。
+- 生产站点使用 Vercel。[vercel.json](vercel.json) 配置页面路由及聊天、训练统计、会话与复盘的同源转发。公开助手和历史功能通过 `VITE_RUN_AGENT_*` 构建参数启用，并依赖匹配的 RunAgent 服务端开关。
 - GitHub Pages 可通过 [Pages 工作流](.github/workflows/gh-pages.yml) 发布静态站点，Nginx 部署可参考 [Dockerfile](Dockerfile) 和 [nginx.conf](nginx.conf)。项目子路径由 `PATH_PREFIX` 控制，自定义域名根路径使用 `/`。
 - [旧数据同步工作流](.github/workflows/run_data_sync.yml) 处于暂停状态。公开仓库发布审核后的活动 JSON 与 SVG，原始数据和平台凭据由私有数据流程管理。客户端 Mapbox token 使用受 URL 或域名限制的公开 token。[仓库与运维说明](docs/repository-independence.md)
 

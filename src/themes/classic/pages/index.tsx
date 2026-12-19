@@ -13,7 +13,6 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { Analytics } from '@vercel/analytics/react';
-import { Helmet } from 'react-helmet-async';
 import Layout from '../components/Layout';
 import LocationStat from '../components/LocationStat';
 import DeferredRunMap from '../components/RunMap/DeferredRunMap';
@@ -50,7 +49,7 @@ import {
   getBoundsForGeoData,
   type IViewState,
 } from '../utils/geoUtils';
-import { useTheme, useThemeChangeCounter } from '../hooks/useTheme';
+import { useThemeChangeCounter } from '../hooks/useTheme';
 import {
   canReviewRun,
   canReviewRunPublicly,
@@ -447,7 +446,6 @@ const Records = () => {
     };
   }, [year, locateActivity, runs, thisYear]);
 
-  const { theme } = useTheme();
   const totalSummary = useMemo(
     () => summarizeActivities(activities),
     [activities]
@@ -472,9 +470,6 @@ const Records = () => {
 
   return (
     <>
-      <Helmet>
-        <html lang="en" data-theme={theme} />
-      </Helmet>
       <main className={styles.records}>
         <header className={styles.intro}>
           <div>

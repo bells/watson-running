@@ -1,3 +1,5 @@
+import { siteOrigin } from '../core/searchPages';
+
 interface ISiteMetadataResult {
   siteTitle: string;
   siteUrl: string;
@@ -17,7 +19,7 @@ const getBasePath = () => {
 
 const data: ISiteMetadataResult = {
   siteTitle: 'Watson Running Page',
-  siteUrl: 'https://run.watsonzhu.cn/',
+  siteUrl: siteOrigin + '/',
   logo: `${getBasePath()}/images/logo.png`,
   description: "Watson's personal running platform",
   navLinks: [

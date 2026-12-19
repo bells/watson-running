@@ -1,3 +1,4 @@
+import { RouteMetadata } from '@core/components/RouteMetadata';
 import { RegionExplorer } from '@core/components/RegionExplorer';
 import {
   defaultGeographySource,
@@ -178,6 +179,7 @@ function Dashboard() {
 export default function DashboardTheme() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <RouteMetadata />
       <Dashboard />
     </BrowserRouter>
   );

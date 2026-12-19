@@ -1,21 +1,24 @@
 <!doctype html>
-<html>
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <title>Redirecting...</title>
+    <meta name="robots" content="noindex" />
+    <title>页面未找到 | Watson Running</title>
     <script>
       const { pathname, search, hash } = window.location;
-      sessionStorage.setItem('redirect', pathname + search + hash);
-
-      // Get the base path from the current URL
-      const segments = pathname.split('/');
-      const basePath =
-        segments[1] === 'watson-running' ? '/watson-running/' : '/';
-      // Redirect to index.html
-      window.location.replace(window.location.origin + basePath);
+      // GitHub Pages uses this file to reopen known client routes under its repository prefix.
+      const basePath = pathname.startsWith('/watson-running/')
+        ? '/watson-running/'
+        : '/';
+      const route = pathname.slice(basePath.length);
+      if (/^(summary|journey|activity\/[1-9]\d{0,15})\/?$/.test(route)) {
+        sessionStorage.setItem('redirect', pathname + search + hash);
+        window.location.replace(window.location.origin + basePath);
+      }
     </script>
   </head>
   <body>
-    Redirecting...
+    <h1>页面未找到</h1>
+    <a href="https://run.watsonzhu.cn/">返回 Watson Running</a>
   </body>
 </html>

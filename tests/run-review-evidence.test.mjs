@@ -193,21 +193,18 @@ test('Vercel forwards the review route and keeps reserved paths outside SPA fall
     destination.endsWith('/api/v1/runs/:runId/review')
   );
   assert.equal(api?.source, '/api/v1/runs/:runId([1-9][0-9]{0,15})/review');
-  const fallback = rewrites.find(({ destination }) => destination === '/');
-  assert.ok(fallback.source.startsWith('/:spa('));
-  const fallbackPattern = new RegExp('^/' + fallback.source.slice(6, -1) + '$');
-  for (const route of ['/summary', '/activity/42']) {
-    assert.match(route, fallbackPattern);
-  }
-  for (const route of [
-    '/run-review-evidence',
-    '/run-review-evidence/9999.json',
-    '/api/v1/runs/abc/review',
-    '/api/visitor-city',
-    '/assets/missing.js',
-  ]) {
-    assert.doesNotMatch(route, fallbackPattern);
-  }
+  // Only these routes may resolve to HTML. Unknown URLs, evidence and API paths must not fall back to the homepage.
+  assert.deepEqual(
+    rewrites.filter((rule) => rule.destination.startsWith('/')),
+    [
+      { source: '/summary', destination: '/summary.html' },
+      { source: '/journey', destination: '/journey.html' },
+      {
+        source: '/activity/:runId([1-9][0-9]{0,15})',
+        destination: '/activity.html',
+      },
+    ]
+  );
 });
 
 test('builds only evidence JSON and returns true 404 in dev and preview under either site base', async (t) => {

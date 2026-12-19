@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
+import { searchIndex } from './plugins/search';
 import process from 'node:process';
 import path from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
@@ -27,9 +30,18 @@ const resolveBasePath = (pathPrefix: string | undefined) => {
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'RUN_AGENT_');
+  const site: unknown = parse(
+    readFileSync(new URL('./config.yml', import.meta.url), 'utf8')
+  );
+  const classic =
+    !!site &&
+    typeof site === 'object' &&
+    'theme_preset' in site &&
+    site.theme_preset === 'classic';
   return {
     plugins: [
       runReviewEvidence(),
+      searchIndex(classic),
       react(),
       tailwindcss(),
       yaml(),

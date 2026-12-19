@@ -82,6 +82,7 @@ jobs:
           pnpm test:run-review:ui
           pnpm test:display
           pnpm test:geography
+          pnpm test:search
           pnpm test:summary
           pnpm test:contracts
           pnpm run build

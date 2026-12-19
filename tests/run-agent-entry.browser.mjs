@@ -98,6 +98,12 @@ test('every theme page shares one assistant and keeps its draft during navigatio
           .getByRole('heading', { name: '跑步之旅', exact: true })
           .waitFor();
         await assertEntry();
+        assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN');
+        assert.equal(
+          await page.locator('link[rel="canonical"]').getAttribute('href'),
+          'https://run.watsonzhu.cn' + base + 'journey'
+        );
+        assert.equal(await page.locator('meta[name="description"]').count(), 1);
         await launcher.click();
         assert.equal(await draft.inputValue(), '换页后继续编辑的问题');
         await dialog.getByRole('button', { name: '发送', exact: true }).click();

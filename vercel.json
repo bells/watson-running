@@ -13,6 +13,24 @@
           "value": "public, max-age=31536000, immutable"
         }
       ]
+    },
+    {
+      "source": "/:section(api|activity|activity-details|run-review-evidence)/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/assets/:file(.*\\.json)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -33,8 +51,16 @@
       "destination": "https://run-api.watsonzhu.cn/api/v1/runs/:runId/review"
     },
     {
-      "source": "/:spa((?!assets(?:/|$)|run-review-evidence(?:/|$)|api/v1/chat(?:/|$)|api/v1/conversations(?:/|$)|api/v1/runs(?:/|$)|api/visitor-city(?:/|$)).*)",
-      "destination": "/"
+      "source": "/summary",
+      "destination": "/summary.html"
+    },
+    {
+      "source": "/journey",
+      "destination": "/journey.html"
+    },
+    {
+      "source": "/activity/:runId([1-9][0-9]{0,15})",
+      "destination": "/activity.html"
     }
   ],
   "functions": {
