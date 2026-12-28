@@ -97,6 +97,7 @@ function isIsoDate(value: unknown): value is string {
 export function isValidTrainingRange(startDate: string, endDate: string) {
   if (!isIsoDate(startDate) || !isIsoDate(endDate)) return false;
   const duration = isoDateTimestamp(endDate) - isoDateTimestamp(startDate);
+  // 服务端把首尾两天都计入区间，所以日期差最多为 365 天。
   return duration >= 0 && duration < 366 * DAY_MS;
 }
 

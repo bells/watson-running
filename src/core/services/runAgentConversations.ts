@@ -41,6 +41,7 @@ const encoder = new TextEncoder();
 function excerpt(content: string) {
   let bytes = 0;
   let result = '';
+  // 服务端按 UTF-8 字节限长。逐码点截取可避免切断代理对，也不会把字符数当字节数。
   for (const point of content) {
     bytes += encoder.encode(point).length;
     if (bytes > 750) break;
@@ -50,6 +51,7 @@ function excerpt(content: string) {
 }
 
 export function recentHistory(turns: ChatTurn[]): HistoryMessage[] {
+  // 访客上下文按完整问答对提供，缺失任一侧就跳过整轮，以保持角色交替。
   return turns.slice(-4).flatMap(({ question, answer }) => {
     const content = [excerpt(question), excerpt(answer)];
     if (content.some((part) => !part.trim())) return [];

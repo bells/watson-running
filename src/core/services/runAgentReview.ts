@@ -278,6 +278,7 @@ export async function requestRunReview(
     throw new RunReviewError('invalidRequest');
   if (signal.aborted) throw new RunReviewError('cancelled');
 
+  // 分开记录用户取消和请求超时，避免把主动关闭复盘面板显示为服务故障。
   const controller = new AbortController();
   let timedOut = false;
   const cancel = () => controller.abort();

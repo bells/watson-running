@@ -77,6 +77,7 @@ export function useRunAgentChat(
     [accessToken]
   );
 
+  // 这里选择历史存储方式。关闭历史时，带令牌的单轮请求仍可由服务端识别为站主。
   const ownerToken = historyEnabled && accessToken ? accessToken : undefined;
   const guest = historyEnabled && publicApi && accessToken === undefined;
 
@@ -237,6 +238,7 @@ export function useRunAgentChat(
 
     const create = session.id === undefined;
     const key = JSON.stringify({ message, context, sessionId: session.id });
+    // 首次请求可能已经落库，只是终态没有送达。同一轮重试要保留轮次 ID 和首次提问时间。
     const retry = retryRef.current?.key === key ? retryRef.current : null;
     const id = session.id ?? retry?.id ?? crypto.randomUUID();
     const turnId = retry?.turnId ?? crypto.randomUUID();
@@ -284,6 +286,7 @@ export function useRunAgentChat(
       }
       if (activeRef.current !== controller) return;
 
+      // 收到完整轮次才替换草稿。断流时的局部文本不能成为下一轮的历史依据。
       const next: Session = {
         id: ownerToken ? id : session.id,
         turns: [...session.turns, turn],

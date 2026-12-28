@@ -162,6 +162,7 @@ export function readRunningEvidence(
   value: unknown
 ): RunningEvidence | undefined {
   if (!isObject(value)) return undefined;
+  // 两类依据独立校验。旧会话缺失天气字段时仍应能回看已有书籍来源。
   const knowledge = readKnowledgeEvidence(value.knowledge);
   const weather = readWeatherEvidence(value.weather);
   if (!knowledge && !weather) return undefined;

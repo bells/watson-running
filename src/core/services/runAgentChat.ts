@@ -122,8 +122,10 @@ export async function readChatStream(
     for (;;) {
       const chunk = await reader.read();
       signal.throwIfAborted();
+      // TCP 流结束不能证明回答完整。只有解析出 done 才能成功返回，提前结束应丢弃草稿。
       if (chunk.done) throw invalid();
 
+      // 一个汉字的 UTF-8 字节可能跨两个网络块，解码器要保留未完成的字符。
       const decoded = decoder.decode(chunk.value, { stream: true });
       if (!decoded) continue;
       // Consume CR immediately and skip its LF if CRLF was split across chunks.

@@ -33,6 +33,7 @@ async function withHistory<T>(
       const store = transaction.objectStore(STORE);
       let result: T;
       let failure: unknown;
+      // 写请求成功后事务仍可能回滚，等事务完成再通知界面保存成功。
       transaction.oncomplete = () => resolve(result);
       transaction.onabort = () => reject(failure ?? transaction.error);
       const request: IDBRequest<SavedConversation[]> = store.getAll();

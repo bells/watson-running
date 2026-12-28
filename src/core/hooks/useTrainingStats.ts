@@ -42,6 +42,7 @@ export function useTrainingStats(accessToken: string | undefined) {
         accessToken,
         controller.signal
       );
+      // 重置后用户可能已发起新查询，旧响应即使成功也不能覆盖当前结果。
       if (activeRef.current === controller)
         setState({ status: 'success', result });
     } catch (failure: unknown) {

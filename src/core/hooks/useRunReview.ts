@@ -48,6 +48,7 @@ export function useRunReview(runId: number, accessToken: string | undefined) {
         );
         const pendingWeather = result.status === 'GENERATING' && adviceContext;
         if (result.status === 'GENERATING' && !signal.aborted) setState(result);
+        // 生成任务由服务端持有。轮询只读状态，共用首次请求的截止时间，避免重复提交生成。
         while (result.status === 'GENERATING') {
           await waitForPoll(signal);
           const remaining = Math.floor(cutoff - performance.now());
