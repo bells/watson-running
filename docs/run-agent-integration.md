@@ -2,9 +2,11 @@
 
 ## Public experience
 
-Set `VITE_RUN_AGENT_PUBLIC_API=true` after RunAgent enables public access to the existing v1 routes. Visitors can open the assistant from any Classic or Dashboard page, run book or weather examples, and query training statistics for published runs. Classic also offers curated public run reviews. The owner can enter a token through **站主访问**. The assistant keeps its draft and active conversation during in-app navigation.
+Set `VITE_RUN_AGENT_PUBLIC_API=true` after RunAgent enables public access to the existing v1 routes. Visitors can open the assistant from any Classic or Dashboard page, run book or weather examples, and query training statistics for published runs. Classic also offers public run reviews. The owner can enter a token through **站主访问**. The assistant keeps its draft and active conversation during in-app navigation.
 
-Set `VITE_RUN_AGENT_PUBLIC_REVIEW_IDS` to the comma-separated activity IDs configured in RunAgent's public review allowlist. Classic links only to matching eligible activities from the site's published snapshot. If those IDs or the published snapshot change, rebuild the frontend after coordinating the backend allowlist.
+For automatic public reviews, deploy the site's `run-review-evidence/index.json` first, then set `RUN_AGENT_PUBLIC_REVIEW_ALL_PUBLISHED=true` on RunAgent and rebuild the frontend with `VITE_RUN_AGENT_PUBLIC_REVIEW_ALL_PUBLISHED=true`. Every build derives the index (for example `{"schemaVersion":1,"runIds":[42,43]}`) from the same eligible runs as the evidence files. Publishing newly synced runs updates the list automatically. Classic features only the two most recent eligible runs and links every eligible record in the table. Generation still requires a click.
+
+RunAgent checks the published IDs for both visitor reads and generation. Successful checks share the index for 15 seconds. A failed refresh returns 503 without granting access from an expired or static list. Both automatic flags default to false. In manual mode, match the comma-separated `VITE_RUN_AGENT_PUBLIC_REVIEW_IDS` to RunAgent's `RUN_AGENT_PUBLIC_REVIEW_IDS` and rebuild when changing the list.
 
 Chat can send an optional city and planned local start time. Training statistics can include a goal, city and planned local start time when the visitor requests supporting evidence. For a saved review, the visitor can request weather separately using the existing review POST path. The interface displays book titles and weather validity returned by RunAgent.
 

@@ -246,6 +246,7 @@ test('a visitor can use the live site paths for chat, published stats and a list
       start_date_local: dateFor(17 - i),
     })),
   ];
+  process.env.VITE_RUN_AGENT_PUBLIC_REVIEW_ALL_PUBLISHED = 'false';
   process.env.VITE_RUN_AGENT_PUBLIC_REVIEW_IDS = '1000,1001,1002';
 
   const vite = await createServer({
@@ -421,4 +422,66 @@ test('a visitor can use the live site paths for chat, published stats and a list
       }
     });
   }
+});
+
+test('published mode includes new eligible runs without changing the old list', async (t) => {
+  process.env.VITE_RUN_AGENT_RUN_REVIEW = 'false';
+  process.env.VITE_RUN_AGENT_PUBLIC_API = 'true';
+  process.env.VITE_RUN_AGENT_PUBLIC_REVIEW_IDS = '1001';
+  process.env.VITE_RUN_AGENT_PUBLIC_REVIEW_ALL_PUBLISHED = 'true';
+  const vite = await createServer({
+    logLevel: 'error',
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  t.after(() => vite.close());
+  await vite.listen();
+  const origin = 'http://127.0.0.1:' + vite.httpServer.address().port;
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  const requests = [];
+  await page.route('**/*', (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/src/static/activities.json' && !url.search)
+      return route.fulfill({
+        json: [...activities, { ...activities[0], run_id: 1003, distance: 0 }],
+      });
+    if (url.pathname === '/activity-details/1002.json')
+      return route.fulfill({ json: detail });
+    if (!url.pathname.startsWith('/api/v1/')) return route.continue();
+    requests.push([
+      request.method(),
+      url.pathname,
+      request.headers().authorization,
+    ]);
+    return route.fulfill({
+      status: 404,
+      json: {
+        requestId: 'missing',
+        code: 'REVIEW_NOT_FOUND',
+        generationEnabled: true,
+      },
+    });
+  });
+  await page.goto(origin);
+  const featured = page.getByRole('region', { name: '体验 AI 跑后复盘' });
+  await featured.waitFor();
+  assert.deepEqual(
+    await featured
+      .getByRole('link')
+      .evaluateAll((links) => links.map((link) => link.pathname)),
+    ['/activity/1002', '/activity/1001']
+  );
+  assert.match(
+    await page.locator('tbody a[href="/activity/1003"]').innerText(),
+    /查看详情/
+  );
+  const latest = page.locator('tbody a[href="/activity/1002"]');
+  assert.match(await latest.innerText(), /AI 复盘/);
+  await latest.click();
+  await page.getByRole('button', { name: '生成报告' }).waitFor();
+  assert.deepEqual(requests, [['GET', '/api/v1/runs/1002/review', undefined]]);
 });

@@ -4,8 +4,10 @@ import { publicRunAgentEnabled } from '@core/runAgentConfig';
 export const RUN_REVIEW_ANCHOR = 'run-review';
 const privateReviewEnabled =
   import.meta.env.VITE_RUN_AGENT_RUN_REVIEW === 'true';
+const allPublished =
+  import.meta.env.VITE_RUN_AGENT_PUBLIC_REVIEW_ALL_PUBLISHED === 'true';
 const publicReviewIds = new Set(
-  (import.meta.env.VITE_RUN_AGENT_PUBLIC_REVIEW_IDS ?? '')
+  (allPublished ? '' : (import.meta.env.VITE_RUN_AGENT_PUBLIC_REVIEW_IDS ?? ''))
     .split(',')
     .map((entry: string) => entry.trim())
     .filter((entry: string) => /^[1-9]\d{0,15}$/.test(entry))
@@ -13,7 +15,8 @@ const publicReviewIds = new Set(
     .filter(Number.isSafeInteger)
 );
 export const runReviewEnabled =
-  privateReviewEnabled || (publicRunAgentEnabled && publicReviewIds.size > 0);
+  privateReviewEnabled ||
+  (publicRunAgentEnabled && (allPublished || publicReviewIds.size > 0));
 
 type PublishedActivity = Parameters<typeof isRunReviewEligible>[0];
 
@@ -21,7 +24,7 @@ export function canReviewRunPublicly(activity: PublishedActivity): boolean {
   return (
     publicRunAgentEnabled &&
     typeof activity.run_id === 'number' &&
-    publicReviewIds.has(activity.run_id) &&
+    (allPublished || publicReviewIds.has(activity.run_id)) &&
     isRunReviewEligible(activity)
   );
 }
