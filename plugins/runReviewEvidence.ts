@@ -159,9 +159,13 @@ function activityIndex(activities: unknown[]): Map<number, unknown> {
   return byId;
 }
 
+function publishedIndex(records: Map<number, unknown>): string {
+  return JSON.stringify({ schemaVersion: 1, runIds: [...records.keys()] });
+}
+
 function evidenceMiddleware(
   base: string,
-  lookup: (runId: number) => Promise<string | undefined>
+  lookup: (runId: number | 'index') => Promise<string | undefined>
 ): Connect.NextHandleFunction {
   const folder = `${base.replace(/\/$/, '')}/${directory}`;
   return async (request, response, next) => {
@@ -172,9 +176,9 @@ function evidenceMiddleware(
     }
     const match = requestPath
       ?.slice(folder.length + 1)
-      .match(/^([1-9][0-9]{0,15})\.json$/);
-    const runId = Number(match?.[1]);
-    if (!Number.isSafeInteger(runId)) {
+      .match(/^(index|[1-9][0-9]{0,15})\.json$/);
+    const runId = match?.[1] === 'index' ? 'index' : Number(match?.[1]);
+    if (runId !== 'index' && !Number.isSafeInteger(runId)) {
       response.statusCode = 404;
       response.end();
       return;
@@ -210,6 +214,11 @@ export function runReviewEvidence(): Plugin {
     },
     async generateBundle() {
       const records = activityIndex(await loadActivities(config.root));
+      this.emitFile({
+        type: 'asset',
+        fileName: `${directory}/index.json`,
+        source: publishedIndex(records),
+      });
       for (const [runId, activity] of records) {
         const detail = await loadDetail(config.publicDir, runId);
         const evidence = projectRunReviewEvidence(activity, detail);
@@ -223,9 +232,9 @@ export function runReviewEvidence(): Plugin {
     configureServer(server) {
       server.middlewares.use(
         evidenceMiddleware(config.base, async (runId) => {
-          const activity = activityIndex(await loadActivities(config.root)).get(
-            runId
-          );
+          const records = activityIndex(await loadActivities(config.root));
+          if (runId === 'index') return publishedIndex(records);
+          const activity = records.get(runId);
           if (!activity) return undefined;
           const detail = await loadDetail(config.publicDir, runId);
           return JSON.stringify(projectRunReviewEvidence(activity, detail));

@@ -240,7 +240,11 @@ test('builds only evidence JSON and returns true 404 in dev and preview under ei
     };
     await build(config);
     const published = path.join(root, 'dist/run-review-evidence');
-    assert.deepEqual((await readdir(published)).sort(), ['42.json', '43.json']);
+    assert.deepEqual((await readdir(published)).sort(), [
+      '42.json',
+      '43.json',
+      'index.json',
+    ]);
     assert.deepEqual(
       JSON.parse(await readFile(path.join(published, '42.json'), 'utf8')),
       projectRunReviewEvidence(activity, detail)
@@ -280,6 +284,9 @@ async function assertEvidenceServing(server, base) {
   const { port } = server.httpServer.address();
   const local = `http://127.0.0.1:${port}${base}`;
   const headers = { Accept: 'text/html' };
+  const index = await fetch(`${local}run-review-evidence/index.json`);
+  assert.equal(index.status, 200);
+  assert.deepEqual(await index.json(), { schemaVersion: 1, runIds: [42, 43] });
   const existing = await fetch(`${local}run-review-evidence/42.json`, {
     headers,
   });
