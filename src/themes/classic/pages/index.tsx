@@ -458,10 +458,10 @@ const Records = () => {
   const latestHasReview =
     latestRun &&
     canReviewRun(latestRun, !publicRunAgentEnabled || Boolean(accessToken));
-  const publicReviewRuns = useMemo(
+  const featuredReviewRuns = useMemo(
     () =>
       publicRunAgentEnabled
-        ? totalSummary.activities.filter(canReviewRunPublicly)
+        ? totalSummary.activities.filter(canReviewRunPublicly).slice(0, 2)
         : [],
     [totalSummary]
   );
@@ -522,11 +522,11 @@ const Records = () => {
             )}
           </section>
         )}
-        {publicReviewRuns.length > 0 && (
+        {featuredReviewRuns.length > 0 && (
           <section className={styles.latest} aria-label="体验 AI 跑后复盘">
             <strong>体验 AI 跑后复盘</strong>
             <div className={styles.latestActions}>
-              {publicReviewRuns.map((run) => (
+              {featuredReviewRuns.map((run) => (
                 <Link
                   key={run.run_id}
                   to={`/activity/${run.run_id}#${RUN_REVIEW_ANCHOR}`}

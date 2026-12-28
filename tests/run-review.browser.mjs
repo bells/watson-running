@@ -237,7 +237,16 @@ test('a visitor can use the live site paths for chat, published stats and a list
   process.env.VITE_RUN_AGENT_PRIVATE_TRAINING = 'false';
   process.env.VITE_RUN_AGENT_RUN_REVIEW = 'false';
   process.env.VITE_RUN_AGENT_PUBLIC_API = 'true';
-  process.env.VITE_RUN_AGENT_PUBLIC_REVIEW_IDS = String(latestId);
+  const publicActivities = [
+    ...activities,
+    ...[1000, 999].map((run_id, i) => ({
+      ...activities[0],
+      run_id,
+      start_date: dateFor(17 - i),
+      start_date_local: dateFor(17 - i),
+    })),
+  ];
+  process.env.VITE_RUN_AGENT_PUBLIC_REVIEW_IDS = '1000,1001,1002';
 
   const vite = await createServer({
     logLevel: 'error',
@@ -272,7 +281,7 @@ test('a visitor can use the live site paths for chat, published stats and a list
           const url = new URL(request.url());
           if (url.origin !== origin) return route.abort();
           if (url.pathname === '/src/static/activities.json' && !url.search)
-            return route.fulfill({ json: activities });
+            return route.fulfill({ json: publicActivities });
           if (url.pathname === '/activity-details/' + latestId + '.json')
             return route.fulfill({ json: detail });
           if (url.pathname === '/api/visitor-city')
@@ -375,8 +384,22 @@ test('a visitor can use the live site paths for chat, published stats and a list
         const reviewList = page.getByRole('region', {
           name: '体验 AI 跑后复盘',
         });
-        assert.equal(await reviewList.getByRole('link').count(), 1);
-        await reviewList.getByRole('link').click();
+        const featured = reviewList.getByRole('link');
+        assert.deepEqual(
+          await featured.evaluateAll((links) =>
+            links.map((link) => link.pathname)
+          ),
+          ['/activity/1002', '/activity/1001']
+        );
+        await page
+          .locator('a[href="/activity/1000"]')
+          .filter({ hasText: '详情 · AI 复盘', visible: true })
+          .waitFor();
+        await page
+          .locator('a[href="/activity/999"]')
+          .filter({ hasText: '查看详情', visible: true })
+          .waitFor();
+        await featured.first().click();
         await page.getByRole('button', { name: '生成报告' }).click();
         await page.getByRole('button', { name: '查看报告' }).click();
         await page.getByText('《合成训练书》', { exact: true }).waitFor();
