@@ -95,20 +95,69 @@
 }
 .findings {
   display: grid;
-  gap: 10px 26px;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 18px 32px;
+  border-top: 1px solid var(--running-border);
+  padding-top: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
 }
+.performance h3,
 .findings h3 {
   margin: 0 0 5px;
   font-weight: 650;
 }
-.findings ul {
-  margin: 0;
-  padding-inline-start: 1.2em;
-  list-style-type: disc;
+.body {
+  width: 100%;
+  min-width: 0;
 }
-.findings li {
-  overflow-wrap: anywhere;
+.performance {
+  display: grid;
+  gap: 10px;
+}
+.performance p,
+.findings p {
+  line-height: 1.8;
+  text-wrap: pretty;
+}
+.sections {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(12px, 2.8vw, 15px);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.sections th,
+.sections td {
+  border-bottom: 1px solid var(--running-border);
+  padding: 9px 3px;
+  text-align: right;
+}
+.sections th:first-child {
+  text-align: left;
+}
+.sections th {
+  font-weight: 550;
+}
+.sections small {
+  display: block;
+  color: var(--running-muted);
+  font-weight: 400;
+}
+.sections td:first-of-type {
+  font-weight: 650;
+  color: var(--running-accent);
+}
+.caution {
+  background: var(--running-surface);
+  padding: 13px 16px;
+  border-radius: 7px;
+  display: grid;
+  gap: 5px;
+  font-size: 0.93rem;
+}
+.caution h4 {
+  margin: 0;
+  font-weight: 650;
+  color: var(--running-accent);
 }
 .weatherForm {
   display: grid;

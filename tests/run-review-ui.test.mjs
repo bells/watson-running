@@ -164,3 +164,122 @@ test('visitor can load a public review and request weather without persisting it
     else assert.equal(options.body, undefined);
   }
 });
+
+test('split readings require coverage and distinguish a distance jump from a cadence surge', async () => {
+  const { sectionMeasurements, anomalyContext, reviewMeasurements } =
+    await import(
+      tsModule(
+        new URL(
+          '../src/themes/classic/components/RunReviewPanel/measurements.ts',
+          import.meta.url
+        )
+      )
+    );
+  const samples = Array.from({ length: 150 }, (_, i) => ({
+    moving_seconds: i * 5,
+    heart_rate_bpm: i < 40 ? null : 155,
+    cadence_spm: 180,
+    stride_m_estimate: i < 90 ? 1.1 : 1,
+    steps: 15,
+  }));
+  const detail = {
+    sample_interval_seconds: 5,
+    samples,
+    splits: [300, 150, 300].map((moving_seconds, i) => ({
+      moving_seconds,
+      distance_m: 1000,
+      cumulative_moving_seconds: [300, 450, 750][i],
+      partial: false,
+    })),
+  };
+  assert.equal(sectionMeasurements(detail, 0, 300).heart, null);
+  assert.equal(sectionMeasurements(detail, 300, 450).heart, 155);
+  assert.equal(
+    sectionMeasurements(
+      { ...detail, samples: Array(80).fill(samples[68]) },
+      300,
+      450
+    ).heart,
+    null
+  );
+  assert.match(anomalyContext(detail, 2), /450 步.*2.22 米.*1.10 米/);
+  const { finding } = reviewMeasurements(detail, [
+    {
+      fromKm: 1,
+      toKm: 2,
+      startSecond: 0,
+      endSecond: 300,
+      paceSecondsPerKm: 300,
+    },
+    {
+      fromKm: 4,
+      toKm: 5,
+      startSecond: 450,
+      endSecond: 750,
+      paceSecondsPerKm: 345,
+    },
+  ]);
+  assert.match(finding, /1.10 米缩短到 1.00 米/);
+  assert.doesNotMatch(finding, /心率/);
+  for (const s of samples.slice(60, 90)) s.cadence_spm = 205;
+  assert.equal(anomalyContext(detail, 2), '');
+});
+
+test('pacing requires ordered ranges and can only skip the flagged kilometre', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch');
+  const sections = [
+    {
+      fromKm: 1,
+      toKm: 2,
+      startSecond: 0,
+      endSecond: 540,
+      paceSecondsPerKm: 270,
+      fastest: 260,
+      slowest: 280,
+    },
+    {
+      fromKm: 4,
+      toKm: 5,
+      startSecond: 660,
+      endSecond: 1260,
+      paceSecondsPerKm: 300,
+      fastest: 290,
+      slowest: 310,
+    },
+  ];
+  const pacing = {
+    sections,
+    suspectKm: 3,
+    caution: '疑似计距异常',
+    reanalyzed: true,
+  };
+  const read = (pacing) => {
+    fetch.mock.mockImplementation(async () =>
+      Response.json({
+        ...ready,
+        report: {
+          ...report,
+          mode: 'SUMMARY',
+          facts: {
+            distanceMeters: 5000,
+            movingSeconds: 1260,
+            averagePaceSecondsPerKm: 252,
+          },
+          pacing,
+        },
+      })
+    );
+    return requestRunReview(id, 'GET', undefined, signal());
+  };
+  assert.deepEqual((await read(pacing)).report.pacing, pacing);
+  for (const change of [
+    { suspectKm: 4 },
+    { sections: sections.toReversed() },
+    { caution: '' },
+    { sections: [sections[0], { ...sections[1], endSecond: 1800 }] },
+  ]) {
+    await assert.rejects(read({ ...pacing, ...change }), {
+      kind: 'invalidResponse',
+    });
+  }
+});

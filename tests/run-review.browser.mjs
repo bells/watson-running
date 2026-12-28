@@ -484,4 +484,82 @@ test('published mode includes new eligible runs without changing the old list', 
   await latest.click();
   await page.getByRole('button', { name: '生成报告' }).waitFor();
   assert.deepEqual(requests, [['GET', '/api/v1/runs/1002/review', undefined]]);
+
+  // Reopen a saved review after the evidence has gained usable splits.
+  const saved = completedReport(latestId);
+  saved.report.mode = 'SUMMARY';
+  saved.report.facts = {
+    distanceMeters: 5000,
+    movingSeconds: 1260,
+    averagePaceSecondsPerKm: 252,
+  };
+  saved.report.pacing = {
+    sections: [
+      {
+        fromKm: 1,
+        toKm: 2,
+        startSecond: 0,
+        endSecond: 540,
+        paceSecondsPerKm: 270,
+        fastest: 270,
+        slowest: 270,
+      },
+      {
+        fromKm: 4,
+        toKm: 5,
+        startSecond: 660,
+        endSecond: 1260,
+        paceSecondsPerKm: 300,
+        fastest: 300,
+        slowest: 300,
+      },
+    ],
+    suspectKm: 3,
+    caution: '疑似 GPS 漂移，已排除该公里。',
+    reanalyzed: true,
+  };
+  await page.route('**/api/v1/runs/1002/review', (route) => {
+    assert.equal(route.request().method(), 'GET');
+    return route.fulfill({ json: saved });
+  });
+  await page.route('**/activity-details/1002.json', (route) =>
+    route.fulfill({
+      json: {
+        ...detail,
+        distance_m: 5000,
+        sample_interval_seconds: 5,
+        splits: [270, 270, 120, 300, 300].map((moving_seconds, i) => ({
+          distance_m: 1000,
+          cumulative_distance_m: (i + 1) * 1000,
+          moving_seconds,
+          cumulative_moving_seconds: [270, 540, 660, 960, 1260][i],
+          partial: false,
+        })),
+        samples: Array.from({ length: 252 }, (_, i) => ({
+          moving_seconds: i * 5,
+          heart_rate_bpm: i < 90 ? null : 155,
+          altitude_m: null,
+          step_measure: null,
+          steps: 15,
+          cadence_spm: 180,
+          stride_m_estimate: i < 132 ? 1.2 : 1.1,
+        })),
+      },
+    })
+  );
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.reload();
+  await page.getByRole('button', { name: '查看报告' }).click();
+  const report = page.locator('#run-review-report');
+  const table = report.getByRole('table', { name: '整公里分段对照' });
+  await table.getByText('155').waitFor();
+  assert.equal(await table.getByRole('row').count(), 3);
+  assert.match(await table.innerText(), /—/);
+  assert.match(await report.innerText(), /疑似 GPS 漂移/);
+  assert.match(await report.innerText(), /360 步.*2.78 米/);
+  assert.match(await report.innerText(), /已按最新分段重新分析/);
+  assert.equal(
+    await report.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    true
+  );
 });

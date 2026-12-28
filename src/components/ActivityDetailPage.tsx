@@ -1,3 +1,4 @@
+import { kilometreSplits } from '@core/kilometreSplits';
 import { ActivityGeographySummary } from '@core/components/ActivityGeographySummary';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -209,7 +210,7 @@ function returnPath(defaultPath: string): string {
 export default function ActivityDetailPage({
   renderReview,
 }: {
-  renderReview?: (_runId: number) => ReactNode;
+  renderReview?: (_runId: number, _detail: ActivityDetail | null) => ReactNode;
 }) {
   const { dark, toggle } = useTheme();
   const runId = getRunId();
@@ -238,7 +239,11 @@ export default function ActivityDetailPage({
         if (!isActivityDetail(detail) || detail.run_id !== runId) {
           throw new Error('详细数据与当前记录不匹配。');
         }
-        if (!controller.signal.aborted) setState({ detail, error: null });
+        if (!controller.signal.aborted)
+          setState({
+            detail: { ...detail, splits: kilometreSplits(detail.splits) },
+            error: null,
+          });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -285,7 +290,7 @@ export default function ActivityDetailPage({
                 <ActivityOverview runId={runId} />
               </Suspense>
             )}
-            {runId !== null && renderReview?.(runId)}
+            {runId !== null && renderReview?.(runId, detail)}
             {runId !== null && (
               <Suspense fallback={null}>
                 <GeographyOverview runId={runId} />
@@ -377,7 +382,7 @@ export default function ActivityDetailPage({
                 <GeographyOverview runId={runId} />
               </Suspense>
             )}
-            {runId !== null && renderReview?.(runId)}
+            {runId !== null && renderReview?.(runId, detail)}
             <section className={styles.section}>
               <div className={styles.sectionHeading}>
                 <h2>每公里配速</h2>

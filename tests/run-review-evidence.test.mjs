@@ -302,3 +302,31 @@ async function assertEvidenceServing(server, base) {
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Synthetic site/);
 }
+
+test('race checkpoints rejoin the next kilometre or tail without changing totals', () => {
+  const full = (n) => Array.from({ length: n }, () => [1000, 300]);
+  const project = (pairs) => {
+    const splits = splitsFrom(pairs);
+    return projectRunReviewEvidence(activity, {
+      ...detail,
+      splits,
+      distance_m: splits.at(-1).cumulative_distance_m,
+      moving_seconds: splits.at(-1).cumulative_moving_seconds,
+    }).splits;
+  };
+  const joined = project([...full(21), [97, 35], [903, 306], [60, 22, true]]);
+  assert.equal(joined.length, 23);
+  assert.deepEqual(joined[21], {
+    distanceMeters: 1000,
+    movingSeconds: 341,
+    partial: false,
+  });
+  assert.deepEqual(project([...full(42), [195, 65], [30, 12, true]]).at(-1), {
+    distanceMeters: 225,
+    movingSeconds: 77,
+    partial: true,
+  });
+  assert.equal(project([...full(21), [97, 31]]).at(-1).partial, true);
+  assert.deepEqual(project([...full(21), [97, 35], [803, 281]]), []);
+  assert.deepEqual(project([...full(3), [97, 35], [903, 282]]), []);
+});

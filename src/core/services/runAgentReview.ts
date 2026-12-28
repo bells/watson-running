@@ -20,7 +20,25 @@ interface SplitFacts extends SummaryFacts {
   estimated: boolean;
 }
 
+export interface ReviewSection {
+  fromKm: number;
+  toKm: number;
+  startSecond: number;
+  endSecond: number;
+  paceSecondsPerKm: number;
+  fastest: number;
+  slowest: number;
+}
+
+export interface ReviewPacing {
+  sections: ReviewSection[];
+  suspectKm?: number;
+  caution?: string;
+  reanalyzed: boolean;
+}
+
 interface ReviewContent {
+  pacing?: ReviewPacing;
   schemaVersion: 1;
   runId: number;
   generatedAt: string;
@@ -91,6 +109,59 @@ const isNonNegativeInteger = (value: unknown): value is number =>
 const isReviewText = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= 1000;
 
+function isPacing(value: unknown, seconds: number): value is ReviewPacing {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.sections) ||
+    value.sections.length < 2 ||
+    value.sections.length > 3 ||
+    typeof value.reanalyzed !== 'boolean'
+  )
+    return false;
+  const suspect = value.suspectKm;
+  if (
+    suspect === undefined
+      ? value.caution !== undefined
+      : !isNonNegativeInteger(suspect) ||
+        suspect < 2 ||
+        !isReviewText(value.caution)
+  )
+    return false;
+  let previousEnd = 0;
+  let previousKm = 0;
+  let skipped = false;
+  for (const part of value.sections) {
+    if (
+      !isRecord(part) ||
+      !isNonNegativeInteger(part.fromKm) ||
+      !isNonNegativeInteger(part.toKm) ||
+      part.toKm < part.fromKm ||
+      part.toKm > 200 ||
+      !isNonNegativeInteger(part.startSecond) ||
+      !isNonNegativeInteger(part.endSecond) ||
+      part.endSecond <= part.startSecond ||
+      part.endSecond > seconds + 2 ||
+      !isNonNegativeInteger(part.paceSecondsPerKm) ||
+      !isNonNegativeInteger(part.fastest) ||
+      !isNonNegativeInteger(part.slowest) ||
+      !part.fastest ||
+      part.fastest > part.paceSecondsPerKm ||
+      part.paceSecondsPerKm > part.slowest
+    )
+      return false;
+    const gap = previousKm + 1 === suspect;
+    if (
+      part.fromKm !== previousKm + (gap ? 2 : 1) ||
+      (gap ? part.startSecond <= previousEnd : part.startSecond !== previousEnd)
+    )
+      return false;
+    if (gap) skipped = true;
+    previousKm = part.toKm;
+    previousEnd = part.endSecond;
+  }
+  return skipped === (suspect !== undefined);
+}
+
 function isReport(value: unknown, runId: number): value is RunReviewReport {
   if (
     !isRecord(value) ||
@@ -120,6 +191,12 @@ function isReport(value: unknown, runId: number): value is RunReviewReport {
   )
     return false;
 
+  if (
+    value.pacing !== undefined &&
+    (!isPacing(value.pacing, facts.movingSeconds) ||
+      (value.pacing.suspectKm !== undefined && value.mode !== 'SUMMARY'))
+  )
+    return false;
   if (value.mode === 'SUMMARY') return true;
   return (
     value.mode === 'SPLIT_COMPARISON' &&

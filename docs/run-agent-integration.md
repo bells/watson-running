@@ -60,6 +60,12 @@ The application also implements these unversioned backend APIs for separate use:
 
 Vite publishes the corresponding numeric evidence at `run-review-evidence/{runId}.json` from the same existing activity snapshot. The projection contains distance, moving duration and eligible split numbers. RunAgent verifies the projection, computes the comparison and stores the private report. The UI uses the backend state to show available, generating, already saved, or failed.
 
+JoyRun may insert a half-marathon or marathon timing point inside a kilometre. The site joins the two parts for display and evidence only after checking the marker and cumulative totals. The stored activity stays unchanged.
+
+A v1 report may include `pacing` with `sections`, `reanalyzed`, and optional `suspectKm` and `caution`. Section numbers (`fromKm`, `toKm`) are inclusive and start at 1. The moving-time interval is `[startSecond, endSecond)`. The three pace fields (`paceSecondsPerKm`, `fastest`, `slowest`) are seconds per kilometre. A suspected distance jump suppresses half-run totals. In this case the device totals use SUMMARY and the sections skip the suspect kilometre. Reanalysis keeps the original generation time and does not replace the stored report.
+
+The browser matches the section boundaries to the existing activity detail before comparing heart rate, cadence or estimated stride. Each metric needs at least three distinct time slots and 75% coverage. A missing value is omitted or shown as a dash. Samples, sensor metrics and routes stay out of the model request. The anomaly label is an estimate and does not correct the official race result.
+
 Run `pnpm test:run-review:evidence`, `pnpm test:run-review:ui` and `pnpm test:run-review:browser` for the local fixture suite. Enable the production feature only after confirming the exact proxy routes and approved model inputs.
 
 ## Local development chat

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { formatDuration, formatPace } from '@core/activityDetail';
+import {
+  formatDuration,
+  formatPace,
+  type ActivityDetail,
+} from '@core/activityDetail';
 import { formatDistanceMeters } from '@core/activityDisplay';
 import { getActivityData } from '@core/hooks/useActivities';
 import { useRunReview } from '@core/hooks/useRunReview';
@@ -18,6 +22,7 @@ import {
   RunningEvidenceDetails,
   RunningLocationFields,
 } from '../RunningAdvice';
+import { Performance } from './Performance';
 import styles from './style.module.css';
 
 const formatReviewPace = (value: number) => `${formatPace(value, 1000)}/km`;
@@ -26,12 +31,18 @@ const reportDate = new Intl.DateTimeFormat('zh-CN', {
   timeStyle: 'short',
 });
 
-function Report({ report }: { report: RunReviewReport }) {
+function Report({
+  report,
+  detail,
+}: {
+  report: RunReviewReport;
+  detail: ActivityDetail | null;
+}) {
   return (
     <div className={styles.report}>
       <dl className={styles.facts}>
         <div>
-          <dt>距离</dt>
+          <dt>{report.pacing?.suspectKm ? '设备距离' : '距离'}</dt>
           <dd>{formatDistanceMeters(report.facts.distanceMeters, 2)} km</dd>
         </div>
         <div>
@@ -39,7 +50,7 @@ function Report({ report }: { report: RunReviewReport }) {
           <dd>{formatDuration(report.facts.movingSeconds)}</dd>
         </div>
         <div>
-          <dt>全程配速</dt>
+          <dt>{report.pacing?.suspectKm ? '设备均配' : '全程配速'}</dt>
           <dd>{formatReviewPace(report.facts.averagePaceSecondsPerKm)}</dd>
         </div>
         {report.mode === 'SPLIT_COMPARISON' && (
@@ -62,20 +73,13 @@ function Report({ report }: { report: RunReviewReport }) {
       {report.mode === 'SPLIT_COMPARISON' && report.facts.estimated && (
         <p className={styles.note}>半程切点落在分段内，配速按距离比例估算。</p>
       )}
-      {report.mode === 'SUMMARY' && (
+      {report.mode === 'SUMMARY' && !report.pacing && (
         <p className={styles.note}>基础速评 · 依据全程数据</p>
       )}
+      <Performance report={report} detail={detail} />
       <div className={styles.findings}>
         <div>
-          <h3>本次表现</h3>
-          <ul>
-            {report.observations.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h3>下次留意</h3>
+          <h3>可以改进的地方</h3>
           <p>{report.improvement}</p>
         </div>
         <div>
@@ -84,7 +88,9 @@ function Report({ report }: { report: RunReviewReport }) {
         </div>
       </div>
       <p className={styles.note}>
-        生成于{' '}
+        {report.pacing?.reanalyzed
+          ? '已按最新分段重新分析，未再次调用 AI · 原报告生成于 '
+          : '生成于 '}
         <time dateTime={report.generatedAt}>
           {reportDate.format(new Date(report.generatedAt))}
         </time>
@@ -130,7 +136,9 @@ function ActiveReview({
   runId,
   accessToken,
   publicApi,
+  detail,
 }: {
+  detail: ActivityDetail | null;
   runId: number;
   accessToken?: string;
   publicApi: boolean;
@@ -154,8 +162,8 @@ function ActiveReview({
           {expanded ? '收起报告' : '查看报告'}
         </button>
         {expanded && (
-          <div id="run-review-report">
-            <Report report={state.report} />
+          <div id="run-review-report" className={styles.body}>
+            <Report report={state.report} detail={detail} />
             {publicApi && (
               <form
                 className={styles.weatherForm}
@@ -233,7 +241,9 @@ function ActiveReview({
 function RunReviewPanel({
   runId,
   publicApi,
+  detail,
 }: {
+  detail: ActivityDetail | null;
   runId: number;
   publicApi: boolean;
 }) {
@@ -270,6 +280,7 @@ function RunReviewPanel({
         <ActiveReview
           key={tokenRevision}
           runId={runId}
+          detail={detail}
           accessToken={accessToken || undefined}
           publicApi={publicApi}
         />
@@ -280,13 +291,20 @@ function RunReviewPanel({
   );
 }
 
-export default function RunReviewSlot({ runId }: { runId: number }) {
+export default function RunReviewSlot({
+  runId,
+  detail,
+}: {
+  runId: number;
+  detail: ActivityDetail | null;
+}) {
   const activity = getActivityData().find((run) => run.run_id === runId);
   if (!activity || !canReviewRun(activity)) return null;
   return (
     <RunReviewPanel
       key={runId}
       runId={runId}
+      detail={detail}
       publicApi={canReviewRunPublicly(activity)}
     />
   );

@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { ActivitySplit } from '../src/core/activityDetail';
+import { kilometreSplits } from '../src/core/kilometreSplits';
 import type { Connect, Plugin, ResolvedConfig } from 'vite';
 import {
   basicRunReviewEvidence,
@@ -41,7 +43,7 @@ function evidenceSplits(
 ): EvidenceSplit[] {
   if (!Array.isArray(source) || source.length > maxSplits) return [];
 
-  const splits: EvidenceSplit[] = [];
+  const validated: ActivitySplit[] = [];
   let cumulativeDistance = 0;
   let cumulativeSeconds = 0;
   for (const [index, split] of source.entries()) {
@@ -59,9 +61,7 @@ function evidenceSplits(
       !positiveFinite(sourceDistance) ||
       !positiveSeconds(sourceSeconds) ||
       typeof partial !== 'boolean' ||
-      (partial
-        ? index !== source.length - 1 || distance >= 1000
-        : distance < 995 || distance > 1005) ||
+      (partial && (index !== source.length - 1 || distance >= 1000)) ||
       sourceDistance <= cumulativeDistance ||
       sourceSeconds <= cumulativeSeconds
     ) {
@@ -77,7 +77,23 @@ function evidenceSplits(
     }
     cumulativeDistance = sourceDistance;
     cumulativeSeconds = sourceSeconds;
-    splits.push({ distanceMeters: distance, movingSeconds: seconds, partial });
+    validated.push({
+      distance_m: distance,
+      moving_seconds: seconds,
+      partial,
+      cumulative_distance_m: sourceDistance,
+      cumulative_moving_seconds: sourceSeconds,
+    });
+  }
+
+  const splits: EvidenceSplit[] = [];
+  for (const split of kilometreSplits(validated)) {
+    if (!split.partial && Math.abs(split.distance_m - 1000) > 5) return [];
+    splits.push({
+      distanceMeters: split.distance_m,
+      movingSeconds: split.moving_seconds,
+      partial: split.partial,
+    });
   }
 
   return Math.abs(cumulativeDistance - distanceMeters) <= distanceTolerance &&
