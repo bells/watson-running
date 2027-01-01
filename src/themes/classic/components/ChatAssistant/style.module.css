@@ -707,3 +707,117 @@
     display: none;
   }
 }
+
+.content ul:has(> .raceRow) {
+  padding-inline-start: 0;
+  list-style: none;
+}
+.raceRow {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  min-height: 3.5rem;
+  padding-block: 0.5rem;
+  line-height: 1.35;
+  border-bottom: 1px solid var(--running-border);
+}
+.raceRow:first-child {
+  border-top: 1px solid var(--running-border);
+}
+.racePhoto {
+  display: block;
+  width: 4.375rem;
+  height: 5.125rem;
+  object-fit: cover;
+  object-position: center 32%;
+  border-radius: 0.5rem;
+}
+.raceRow > a {
+  flex-shrink: 0;
+}
+.racePlace {
+  flex: none;
+  border-radius: 0.3rem;
+  padding: 0.24rem 0.38rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #3e424c;
+  background: #dce2e9;
+}
+.racePlace[data-place='1'] {
+  color: #603a00;
+  background: #ffe49b;
+}
+.racePlace[data-place='3'] {
+  color: #673516;
+  background: #f6d3bb;
+}
+.raceName {
+  font-weight: 600;
+  min-width: 0;
+}
+.raceTime {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+  text-align: right;
+  flex-shrink: 0;
+}
+.raceRow small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--running-muted);
+  margin-top: 0.2rem;
+}
+@container assistant-panel (max-width: 420px) {
+  .racePhoto {
+    width: 3rem;
+    height: 3.875rem;
+  }
+  .raceRow {
+    gap: 0.4rem;
+  }
+}
+
+/* A complete set of captioned photos gets a gallery. Failed loads fall back to readable rows. */
+@container assistant-panel (min-width: 340px) {
+  .content
+    ul:has(> .raceRow:first-child .racePhoto):has(
+      > .raceRow:nth-child(2) .racePhoto
+    ):has(> .raceRow:nth-child(3):last-child .racePhoto) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(0.45rem, 2cqw, 0.875rem);
+    & > .raceRow {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      position: relative;
+      padding: 0;
+      border: none;
+      gap: 0.25rem;
+    }
+    & a {
+      width: 100%;
+    }
+    & .racePhoto {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 5;
+      margin-bottom: 0.25rem;
+      object-position: center 56%;
+    }
+    & .racePlace {
+      position: absolute;
+      top: 0.4rem;
+      left: 0.4rem;
+      pointer-events: none;
+    }
+    & .raceTime {
+      margin-inline-start: 0;
+      text-align: left;
+    }
+  }
+}

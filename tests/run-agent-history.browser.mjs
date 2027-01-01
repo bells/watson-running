@@ -1050,3 +1050,106 @@ test('shows SSE drafts before completion and discards them on cancellation', asy
   await dialog.getByText('已自动保存在此浏览器', { exact: true }).waitFor();
   assert.deepEqual(errors, []);
 });
+
+test('podiums keep ranks and citations when images are blocked or unavailable', async (t) => {
+  process.env.VITE_RUN_AGENT_PUBLIC_API = 'true';
+  const vite = await createServer({
+    logLevel: 'error',
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  t.after(() => vite.close());
+  await vite.listen();
+  const origin = 'http://127.0.0.1:' + vite.httpServer.address().port;
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(6000);
+  const article = 'https://www.xkb.com.cn/articleDetail/123';
+  const image =
+    'https://cdn.xkb.com.cn/webpic/W0202701/W020270101/W020270101123456789012.jpg';
+  const fetched = [];
+  const report = [
+    '2027-01-01 青溪女子半程马拉松成绩（公开报道，完整官方榜单待核实）',
+    '',
+    '- 总榜第一名：林甲，1:14:23（净成绩） 〔1〕 ![赛报照片·林甲](' +
+      image +
+      ')',
+    '- 总榜第二名：王乙，1:16:35 〔1〕 ![赛报照片·王乙](' +
+      image.replace('12.jpg', '13.jpg') +
+      ')',
+    '- 总榜第三名：周丙，1:17:10 〔1〕 ![赛报照片·周丙](' +
+      image +
+      '?tracker=1)',
+    '',
+    '来源 〔1〕[www.xkb.com.cn](<' + article + '>)',
+    '',
+    '![tracking](https://invalid.example/pixel)',
+  ].join('\n');
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) {
+      if (
+        url.hostname === 'cdn.xkb.com.cn' ||
+        url.hostname === 'invalid.example'
+      ) {
+        fetched.push(url.href);
+        assert.equal(route.request().headers().referer, undefined);
+        if (url.href === image)
+          return route.fulfill({
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>',
+          });
+      }
+      return route.abort();
+    }
+    if (url.pathname === '/src/static/activities.json' && !url.search)
+      return route.fulfill({ json: [] });
+    if (url.pathname === '/api/visitor-city')
+      return route.fulfill({ json: { city: '深圳' } });
+    if (url.pathname === '/api/v1/chat')
+      return route.fulfill({
+        json: {
+          requestId: 'test',
+          content:
+            route.request().postDataJSON().message === '官方排名'
+              ? '青溪半程官方领奖台（2027-01-01）\n\n女子组\n- 第 1 名 林甲 1:14:23 · 中国'
+              : report,
+        },
+      });
+    return route.continue();
+  });
+  await page.goto(origin);
+  await page.getByRole('button', { name: 'AI 跑步助手' }).click();
+  const dialog = page.getByRole('dialog', { name: 'AI 跑步助手' });
+  async function send(question) {
+    await dialog.getByRole('textbox', { name: '你的问题' }).fill(question);
+    await dialog.getByRole('button', { name: '发送', exact: true }).click();
+  }
+  await send('青溪女子半程马拉松排名');
+  const answer = dialog.getByRole('article', { name: '助手' }).first();
+  await answer.getByText('周丙', { exact: true }).waitFor();
+  await page.waitForFunction(
+    () =>
+      document.querySelector('img[alt="林甲的赛报照片"]')?.naturalWidth > 0 &&
+      !document.querySelector('img[alt="王乙的赛报照片"]')
+  );
+  assert.equal(await answer.locator('img').count(), 1);
+  assert.equal(
+    await answer
+      .getByRole('link', { name: '查看林甲的赛报原文' })
+      .getAttribute('href'),
+    article
+  );
+  assert.deepEqual(fetched.sort(), [image, image.replace('12.jpg', '13.jpg')]);
+  assert.match(await answer.innerText(), /1:16:35/);
+  assert.ok(
+    await answer.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth
+    )
+  );
+  await send('官方排名');
+  const verified = dialog.getByRole('article', { name: '助手' }).nth(1);
+  await verified.getByText('冠军', { exact: true }).waitFor();
+  assert.match(await verified.innerText(), /中国/);
+  assert.equal(await verified.locator('img').count(), 0);
+});
