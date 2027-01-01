@@ -32,7 +32,7 @@ haversine==2.8.0
 garth
 pycryptodome
 duckdb
-openai==3.24.0
+openai==3.76.1
 oauthlib>=4.0.1,<5
 pillow>=13.0.0
 opentelemetry-api>=1.45.1
